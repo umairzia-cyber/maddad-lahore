@@ -16,7 +16,6 @@ import { RealtimeListener } from "@/components/RealtimeListener";
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-inter",
   display: "swap",
 });
@@ -30,7 +29,6 @@ const ibmUrdu = IBM_Plex_Sans_Arabic({
 
 const bricolageBrand = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["700", "800"],
   variable: "--font-brand",
   display: "swap",
 });

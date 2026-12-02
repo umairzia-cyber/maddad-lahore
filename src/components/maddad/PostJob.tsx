@@ -32,7 +32,27 @@ interface PostJobProps {
 const GUEST_DRAFT_KEY = "maddad_guest_draft_job_v2";
 const POST_AFTER_AUTH_KEY = "maddad_post_after_auth";
 
+type ListingType = "service_request" | "service_offer" | "job_opportunity";
 type UrgencyMode = "asap" | "today" | "tomorrow" | "flexible" | "scheduled";
+
+const CATEGORY_KEYWORDS: Record<string, string> = {
+  "home-salon-mehndi": "home beauty salon mehndi makeup facial waxing parlour ladies bridal",
+  "tailoring-darzi": "home clothes tailor darzi stitching suit shalwar kameez alterations ladies",
+  "maids-cleaning": "home maid cleaning kaam wali bai househelp safai kitchen laundry",
+  "tuition-coaching": "home tutor tuition teacher o-level a-level matric maths physics quran study",
+  "shifting-loaders": "home shifting movers packers loader shehzore truck furniture relocation",
+  "painting-renovation": "home paint painter polish wall whitewash renovation ceiling woodwork",
+  "plumbing": "home plumber pipe leak tap geyser motor tank washroom bathroom water",
+  "electrical": "home electrician bijli wiring breaker ups inverter fan switch socket",
+  "ac-fridge-appliances": "home ac fridge cooling gas dispenser washing machine microwave repair",
+  "carpentry": "home carpenter wood door lock cabinet kitchen wardrobe polish",
+  "events-catering": "home event catering dholki mehndi nikah food cook chef decoration photography",
+  "drivers-delivery": "home driver pick drop school office delivery rider courier",
+  "gardening-outdoor": "home mali gardener lawn plants grass outdoor terrace",
+  "it-phone-cctv": "home wifi internet laptop computer cctv camera phone repair setup",
+  "car-bike-care": "home car wash bike mechanic battery oil puncture detailing",
+  "errands-general": "home helper errand general handyman chores labour",
+};
 
 function nearestAreaId(areas: AreaOption[], lat: number, lng: number): string | null {
   let bestId: number | null = null;
@@ -78,13 +98,76 @@ export function PostJobView({
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Step 1: Describe-First + Auto Category + Lahore Area
-  const [listingType, setListingType] = useState<"service_request" | "service_offer" | "job_opportunity">("service_request");
+  const [listingType, setListingType] = useState<ListingType>("service_request");
   const [title, setTitle] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [categoryId, setCategoryId] = useState<string>(categories[0]?.id ? String(categories[0].id) : "9");
+  const [categoryQuery, setCategoryQuery] = useState<string>("");
   const [userPickedCategory, setUserPickedCategory] = useState<boolean>(Boolean(initialCategory));
   const [autoDetected, setAutoDetected] = useState<DetectedCategoryResult | null>(null);
   const [areaId, setAreaId] = useState<string>(areas[0]?.id ? String(areas[0].id) : "1");
+
+  const isOffer = listingType === "service_offer";
+  const isGig = listingType === "job_opportunity";
+
+  type TabDraft = {
+    title: string;
+    description: string;
+    price: string;
+    budgetMin: string;
+    budgetMax: string;
+    landmark: string;
+    pricingChoice: "quotes" | "offer";
+    offerNegotiable: boolean;
+    urgency: UrgencyMode;
+    femaleProviderOnly: boolean;
+  };
+  const tabDraftsRef = useRef<Partial<Record<ListingType, TabDraft>>>({});
+
+  const handleSelectListingType = (next: ListingType) => {
+    if (next === listingType) return;
+    tabDraftsRef.current[listingType] = {
+      title,
+      description,
+      price,
+      budgetMin,
+      budgetMax,
+      landmark,
+      pricingChoice,
+      offerNegotiable,
+      urgency,
+      femaleProviderOnly,
+    };
+
+    const restored = tabDraftsRef.current[next];
+    setListingType(next);
+    setErrors({});
+
+    if (restored) {
+      setTitle(restored.title);
+      setDescription(restored.description);
+      setPrice(restored.price);
+      setBudgetMin(restored.budgetMin);
+      setBudgetMax(restored.budgetMax);
+      setLandmark(restored.landmark);
+      setPricingChoice(next === "service_offer" ? "offer" : restored.pricingChoice);
+      setOfferNegotiable(restored.offerNegotiable);
+      setUrgency(restored.urgency);
+      setFemaleProviderOnly(restored.femaleProviderOnly);
+    } else {
+      setTitle("");
+      setDescription("");
+      setPrice("");
+      setBudgetMin("");
+      setBudgetMax("");
+      setLandmark("");
+      setPricingChoice(next === "service_offer" ? "offer" : "quotes");
+      setOfferNegotiable(true);
+      setUrgency(next === "service_offer" ? "flexible" : "asap");
+      setFemaleProviderOnly(false);
+      setAutoDetected(null);
+    }
+  };
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [lat, setLat] = useState<string>("");
   const [lng, setLng] = useState<string>("");
@@ -146,8 +229,9 @@ export function PostJobView({
       setSubmitting(true);
       setServerError(null);
 
+      const effectivePricingChoice = payload.listingType === "service_offer" ? "offer" : payload.pricingChoice;
       const resolvedPricingModel = resolvePricingModel(
-        payload.pricingChoice,
+        effectivePricingChoice,
         payload.offerNegotiable,
         payload.budgetMin,
         payload.budgetMax,
@@ -169,16 +253,18 @@ export function PostJobView({
         fd.set("lat", payload.lat);
         fd.set("lng", payload.lng);
       }
-      if (payload.urgency === "today") {
-        fd.set("preferredAt", new Date(Date.now() + 4 * 3600 * 1000).toISOString());
-      } else if (payload.urgency === "tomorrow") {
-        fd.set("preferredAt", new Date(Date.now() + 24 * 3600 * 1000).toISOString());
-      } else if (payload.urgency === "scheduled" && payload.scheduleDate) {
-        const hhmm = payload.scheduleTime && /^\d{2}:\d{2}$/.test(payload.scheduleTime) ? payload.scheduleTime : "14:00";
-        fd.set("preferredAt", `${payload.scheduleDate}T${hhmm}`);
+      if (payload.listingType !== "service_offer") {
+        if (payload.urgency === "today") {
+          fd.set("preferredAt", new Date(Date.now() + 4 * 3600 * 1000).toISOString());
+        } else if (payload.urgency === "tomorrow") {
+          fd.set("preferredAt", new Date(Date.now() + 24 * 3600 * 1000).toISOString());
+        } else if (payload.urgency === "scheduled" && payload.scheduleDate) {
+          const hhmm = payload.scheduleTime && /^\d{2}:\d{2}$/.test(payload.scheduleTime) ? payload.scheduleTime : "14:00";
+          fd.set("preferredAt", `${payload.scheduleDate}T${hhmm}`);
+        }
       }
 
-      if (payload.pricingChoice === "offer" && payload.price) {
+      if (effectivePricingChoice === "offer" && payload.price) {
         fd.set("price", payload.price);
         fd.set("budgetMin", payload.price);
         fd.set("budgetMax", payload.price);
@@ -192,8 +278,14 @@ export function PostJobView({
 
       if (payload.femaleProviderOnly) {
         const currentDesc = String(fd.get("description") || "");
-        if (!currentDesc.includes("خاتون کاریگر") && !currentDesc.includes("Female Provider")) {
-          fd.set("description", `[Female Provider Requested / خاتون کاریگر] ${currentDesc}`);
+        if (!currentDesc.includes("خاتون") && !currentDesc.includes("Female ")) {
+          const femalePrefix =
+            payload.listingType === "service_offer"
+              ? "[Female Service Provider / خاتون کاریگر]"
+              : payload.listingType === "job_opportunity"
+              ? "[Female Applicant Preferred / خاتون]"
+              : "[Female Provider Requested / خاتون کاریگر]";
+          fd.set("description", `${femalePrefix} ${currentDesc}`);
         }
       }
 
@@ -423,6 +515,7 @@ export function PostJobView({
       sessionStorage.removeItem(GUEST_DRAFT_KEY);
       sessionStorage.removeItem(POST_AFTER_AUTH_KEY);
     }
+    tabDraftsRef.current = {};
     setDraftRestored(false);
     setStep(1);
     setTitle("");
@@ -471,7 +564,7 @@ export function PostJobView({
 
   const validateStep2 = () => {
     const errs: Record<string, string> = {};
-    if (urgency === "scheduled") {
+    if (!isOffer && urgency === "scheduled") {
       if (!scheduleDate) {
         errs.schedule = locale === "ur" ? "براہ کرم تاریخ منتخب کریں۔" : "Please pick an appointment date.";
       } else {
@@ -481,13 +574,21 @@ export function PostJobView({
         }
       }
     }
-    if (pricingChoice === "offer") {
+    const effectiveChoice = isOffer ? "offer" : pricingChoice;
+    if (effectiveChoice === "offer") {
       const p = Number(price);
-      if (!p || p < 100) errs.price = locale === "ur" ? "کم از کم 100 روپے درج کریں۔" : "Enter a valid amount (minimum Rs 100).";
+      if (!p || p < 100) {
+        errs.price =
+          locale === "ur"
+            ? "کم از کم 100 روپے درج کریں۔"
+            : isOffer
+            ? "Enter your service rate or starting price (minimum Rs 100)."
+            : "Enter a valid amount (minimum Rs 100).";
+      }
     } else {
       const lo = Number(budgetMin);
       const hi = Number(budgetMax);
-      if (lo && hi && lo > hi) errs.price = locale === "ur" ? "کم از کم بجٹ زیادہ سے زیادہ سے کم ہونا چاہیے۔" : "Minimum budget cannot exceed maximum budget.";
+      if (lo && hi && lo > hi) errs.price = locale === "ur" ? "کم از کم رقم زیادہ سے زیادہ سے کم ہونا چاہیے۔" : "Minimum amount cannot exceed maximum amount.";
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -562,16 +663,50 @@ export function PostJobView({
   const selectedCat = categories.find((c) => String(c.id) === categoryId);
   const selectedArea = areas.find((a) => String(a.id) === areaId);
 
-  const timingSummary =
-    urgency === "asap"
-      ? locale === "ur" ? "فوری / ہنگامی" : "Urgent / ASAP"
+  const filteredCategories = categoryQuery.trim()
+    ? categories.filter((c) => {
+        const q = categoryQuery.trim().toLowerCase();
+        const kw = CATEGORY_KEYWORDS[c.slug] || "";
+        return (
+          c.name.toLowerCase().includes(q) ||
+          (c.name_ur && c.name_ur.toLowerCase().includes(q)) ||
+          c.slug.toLowerCase().includes(q) ||
+          kw.includes(q)
+        );
+      })
+    : categories;
+
+  const timingSummary = isOffer
+    ? urgency === "asap"
+      ? locale === "ur" ? "آج دستیاب" : "Available Today"
       : urgency === "today"
-      ? locale === "ur" ? "آج ہی" : "Today"
+      ? locale === "ur" ? "ورکنگ ڈیز" : "Weekdays"
       : urgency === "tomorrow"
-      ? locale === "ur" ? "کل" : "Tomorrow"
+      ? locale === "ur" ? "ویک اینڈز" : "Weekends"
+      : locale === "ur" ? "لچکدار اوقات" : "Flexible Schedule"
+    : isGig
+    ? urgency === "asap"
+      ? locale === "ur" ? "فوری آغاز" : "Start Immediately"
+      : urgency === "today"
+      ? locale === "ur" ? "پارٹ ٹائم / شفٹ" : "Part-Time / Shift"
       : urgency === "scheduled"
       ? `${scheduleDate} · ${scheduleTime}`
-      : locale === "ur" ? "مناسب وقت" : "Flexible";
+      : locale === "ur" ? "ماہانہ / مستقل" : "Monthly / Ongoing"
+    : urgency === "asap"
+    ? locale === "ur" ? "فوری / ہنگامی" : "Urgent / ASAP"
+    : urgency === "today"
+    ? locale === "ur" ? "آج ہی" : "Today"
+    : urgency === "tomorrow"
+    ? locale === "ur" ? "کل" : "Tomorrow"
+    : urgency === "scheduled"
+    ? `${scheduleDate} · ${scheduleTime}`
+    : locale === "ur" ? "مناسب وقت" : "Flexible";
+
+  const step2NavLabel = isOffer
+    ? locale === "ur" ? "دستیابی اور ریٹ" : "Availability & Rate"
+    : isGig
+    ? locale === "ur" ? "اوقات اور تنخواہ" : "Schedule & Pay"
+    : locale === "ur" ? "وقت، قیمت اور تصاویر" : "Timing, Price & Photos";
 
   return (
     <div style={{ maxWidth: 760, margin: "0 auto" }}>
@@ -580,9 +715,23 @@ export function PostJobView({
           <div className="msg msg-ok">
             <IconShieldCheck size={20} aria-hidden="true" />
             <div>
-              <strong>{locale === "ur" ? "موبائل تصدیق ہو گئی! آپ کی درخواست شائع کی جا رہی ہے..." : "Phone verified! Publishing your request live…"}</strong>
+              <strong>
+                {locale === "ur"
+                  ? "موبائل تصدیق ہو گئی! آپ کی پوسٹ شائع کی جا رہی ہے..."
+                  : isOffer
+                  ? "Phone verified! Publishing your service offer live…"
+                  : isGig
+                  ? "Phone verified! Publishing your local gig live…"
+                  : "Phone verified! Publishing your request live…"}
+              </strong>
               <p className="hint" style={{ marginTop: 2 }}>
-                {locale === "ur" ? "قریبی سروس فراہم کنندگان کو اطلاع بھیجی جا رہی ہے۔" : "Alerting nearby Lahore providers right now."}
+                {isOffer
+                  ? locale === "ur"
+                    ? "آپ کی سروس لاہور ڈائریکٹری میں شامل کی جا رہی ہے۔"
+                    : "Listing your service in Lahore's directory right now."
+                  : locale === "ur"
+                  ? "قریبی لاہور افراد کو اطلاع بھیجی جا رہی ہے۔"
+                  : "Alerting nearby Lahore pros right now."}
               </p>
             </div>
           </div>
@@ -605,8 +754,8 @@ export function PostJobView({
           <div className="row-between" style={{ marginBottom: 10 }}>
             <span className="hero-eyebrow" style={{ margin: 0 }}>
               {locale === "ur"
-                ? `مرحلہ ${step} از 3 · ${step === 1 ? "تفصیل اور علاقہ" : step === 2 ? "وقت، قیمت اور تصاویر" : "رازداری اور اشاعت"}`
-                : `Step ${step} of 3 · ${step === 1 ? "Describe & Area" : step === 2 ? "Schedule, Price & Photos" : "Privacy & Publish"}`}
+                ? `مرحلہ ${step} از 3 · ${step === 1 ? "تفصیل اور علاقہ" : step === 2 ? step2NavLabel : "رازداری اور اشاعت"}`
+                : `Step ${step} of 3 · ${step === 1 ? "Details & Area" : step === 2 ? step2NavLabel : "Privacy & Publish"}`}
             </span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onViewMarketplace}>
               {locale === "ur" ? "منسوخ" : "Cancel"}
@@ -629,12 +778,24 @@ export function PostJobView({
           <div className="stack">
             <div>
               <h1 style={{ marginBottom: 4 }}>
-                {locale === "ur" ? "آپ کو لاہور میں کیا مدد چاہیے؟" : "Tell us what you need in Lahore"}
+                {isOffer
+                  ? locale === "ur" ? "لاہور میں اپنی سروس پیش کریں" : "Offer your service in Lahore"
+                  : isGig
+                  ? locale === "ur" ? "لاہور میں مقامی ملازمت یا گگ پوسٹ کریں" : "Post a local gig or hiring role in Lahore"
+                  : locale === "ur" ? "لاہور میں کام کی درخواست پوسٹ کریں" : "Post a service request in Lahore"}
               </h1>
               <p className="meta">
-                {locale === "ur"
-                  ? "اپنے الفاظ میں لکھیں (اردو یا انگلش) — کیٹیگری خودکار منتخب ہو جائے گی اور 6 کلومیٹر کے قریبی افراد کو اطلاع ملے گی۔"
-                  : "Describe it in your own words (English, Urdu, or Roman Urdu) — we auto-match the right category and alert nearby providers within 6 km."}
+                {isOffer
+                  ? locale === "ur"
+                    ? "اپنی مہارت اور ریٹ درج کریں — لاہور کے کسٹمرز آپ کو براہ راست میسج کریں گے۔"
+                    : "List your skill and rate — Lahore customers discover you directly in Explore and message you."
+                  : isGig
+                  ? locale === "ur"
+                    ? "ماہانہ، پارٹ ٹائم یا ایونٹ اسٹاف کے لیے اوقات اور ذمہ داریاں لکھیں۔"
+                    : "Great for hiring monthly, part-time, or event help — tutors, maids, drivers, cooks, or helpers."
+                  : locale === "ur"
+                    ? "اپنے الفاظ میں لکھیں (اردو یا انگلش) — کیٹیگری خودکار منتخب ہو جائے گی اور قریبی کاریگروں کو اطلاع ملے گی۔"
+                    : "Describe it in English, Urdu, or Roman Urdu — we auto-match the category and alert nearby Lahore pros."}
               </p>
             </div>
 
@@ -642,36 +803,45 @@ export function PostJobView({
               <span className="label">{locale === "ur" ? "پوسٹ کی قسم" : "Listing type"}</span>
               <div className="chips">
                 {[
-                  { id: "service_request", labelEn: "Need Help / Hire", labelUr: "سروس / مدد چاہیے", icon: <IconCheck size={15} /> },
-                  { id: "service_offer", labelEn: "Offer a Service", labelUr: "سروس پیش کریں", icon: <IconShieldCheck size={15} /> },
-                  { id: "job_opportunity", labelEn: "Hiring Staff / Gig", labelUr: "ملازمت / گگ", icon: <IconBriefcase size={15} /> },
+                  { id: "service_request", labelEn: "Need Help", labelUr: "مدد چاہیے", icon: <IconCheck size={15} /> },
+                  { id: "service_offer", labelEn: "Offer Service", labelUr: "سروس پیش کریں", icon: <IconShieldCheck size={15} /> },
+                  { id: "job_opportunity", labelEn: "Local Gig", labelUr: "مقامی گگ / ملازمت", icon: <IconBriefcase size={15} /> },
                 ].map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     className="chip"
                     aria-pressed={listingType === opt.id}
-                    onClick={() => setListingType(opt.id as typeof listingType)}
+                    onClick={() => handleSelectListingType(opt.id as ListingType)}
                   >
                     {opt.icon}
                     <span>{locale === "ur" ? opt.labelUr : opt.labelEn}</span>
                   </button>
                 ))}
               </div>
-              {listingType === "service_offer" && (
+              {isOffer && (
                 <p className="hint" style={{ marginTop: 4 }}>
                   {locale === "ur"
                     ? "سروس آفرز براہ راست کسٹمرز کے لیے شائع ہوتی ہیں (اس پر بولی نہیں لگتی، لوگ آپ کو براہ راست میسج کرتے ہیں)۔"
                     : "Service offers appear in Lahore's directory for customers to message you directly (no provider bidding)."}
                 </p>
               )}
+              {isGig && (
+                <p className="hint" style={{ marginTop: 4 }}>
+                  {locale === "ur"
+                    ? "مقامی امیدوار اپنے تجربے اور متوقع تنخواہ کے ساتھ پرائیویٹ آفر بھیجیں گے۔"
+                    : "Local Lahore applicants send private pitches with their experience and expected pay."}
+                </p>
+              )}
             </div>
 
             <div className="field">
               <label htmlFor="post-title">
-                {listingType === "service_offer"
-                  ? locale === "ur" ? "آپ کون سی سروس فراہم کرتے ہیں؟" : "What service are you offering?"
-                  : locale === "ur" ? "آپ کو کیا کام کروانا ہے؟ (مختصر عنوان)" : "What do you need done? (Short headline)"}
+                {isOffer
+                  ? locale === "ur" ? "آپ کی سروس کا عنوان" : "Service Title"
+                  : isGig
+                  ? locale === "ur" ? "ملازمت یا گگ کا عنوان" : "Role / Gig Title"
+                  : locale === "ur" ? "مختصر عنوان" : "Short Title"}
               </label>
               <input
                 id="post-title"
@@ -683,9 +853,17 @@ export function PostJobView({
                 aria-invalid={Boolean(errors.title)}
                 aria-describedby={errors.title ? "err-title" : undefined}
                 placeholder={
-                  locale === "ur"
-                    ? "مثلاً: ڈی ایچ اے میں مہندی آرٹسٹ، لیڈیز درزی 3 سوٹ، O-Level ٹیوٹر، گھر شفٹنگ یا اے سی سروس"
-                    : "e.g. Bridal mehndi artist in DHA, ladies darzi for 3 suits, O-Level tutor, or shifting"
+                  isOffer
+                    ? locale === "ur"
+                      ? "مثلاً: ڈی ایچ اے میں ہوم برائیڈل مہندی اور میک اپ آرٹسٹ"
+                      : "e.g. Home bridal mehndi & party makeup artist"
+                    : isGig
+                    ? locale === "ur"
+                      ? "مثلاً: پارٹ ٹائم O-Level میتھ ٹیوٹر یا فیملی ڈرائیور"
+                      : "e.g. Part-time O-Level Math tutor or family driver"
+                    : locale === "ur"
+                    ? "مثلاً: 1.5 ٹن انورٹر اے سی سروس اور گیس چیک"
+                    : "e.g. 1.5 ton AC service & gas check"
                 }
               />
               <div className="row-between">
@@ -695,7 +873,13 @@ export function PostJobView({
             </div>
 
             <div className="field">
-              <label htmlFor="post-desc">{locale === "ur" ? "مکمل تفصیل" : "Details & requirements"}</label>
+              <label htmlFor="post-desc">
+                {isOffer
+                  ? locale === "ur" ? "سروس کی تفصیل اور تجربہ" : "What's Included & Experience"
+                  : isGig
+                  ? locale === "ur" ? "ذمہ داریاں، اوقات اور شرائط" : "Duties, Hours & Requirements"
+                  : locale === "ur" ? "کام کی تفصیل" : "Work Details"}
+              </label>
               <textarea
                 id="post-desc"
                 dir="auto"
@@ -706,9 +890,17 @@ export function PostJobView({
                 aria-invalid={Boolean(errors.description)}
                 aria-describedby={errors.description ? "err-desc" : undefined}
                 placeholder={
-                  locale === "ur"
+                  isOffer
+                    ? locale === "ur"
+                      ? "اپنے پیکیج، تجربے، اور سامان کی تفصیل لکھیں۔ فون نمبر یہاں مت لکھیں۔"
+                      : "Share what's included, years of experience, tools/products you bring, and package notes. Keep phone numbers private."
+                    : isGig
+                    ? locale === "ur"
+                      ? "شفٹ اوقات، ہفتے کے دن، ذمہ داریاں اور مطلوبہ تجربہ لکھیں۔ فون نمبر مت لکھیں۔"
+                      : "Mention shift timings, days per week, duties, and required experience. Keep phone numbers private."
+                    : locale === "ur"
                     ? "واضح تفصیل لکھیں: کام کی نوعیت، تعداد یا کوئی خاص ترجیح۔ فون نمبر یا مکان نمبر یہاں مت لکھیں۔"
-                    : "Share clear details: what you need, quantity, preferences, etc. Keep phone numbers and house numbers private."
+                    : "Describe the issue, quantity, room, or any preferences. Keep phone numbers and house numbers private."
                 }
               />
               <div className="row-between">
@@ -721,7 +913,7 @@ export function PostJobView({
               </div>
             </div>
 
-            {/* Smart Auto-Matched Category Box with 1-tap override */}
+            {/* Smart Auto-Matched & Searchable Category Box */}
             <div className="field">
               <div className="row-between" style={{ gap: 8, flexWrap: "wrap" }}>
                 <label htmlFor="post-category">{locale === "ur" ? "کیٹیگری" : "Category"}</label>
@@ -736,6 +928,36 @@ export function PostJobView({
                   </span>
                 )}
               </div>
+              <input
+                type="search"
+                value={categoryQuery}
+                onChange={(e) => setCategoryQuery(e.target.value)}
+                placeholder={
+                  locale === "ur"
+                    ? "کیٹیگری تلاش کریں (مثلاً: home, tutor, paint, AC, darzi)..."
+                    : "Filter categories (e.g. home, tutor, paint, AC, darzi)..."
+                }
+                style={{ marginBottom: 6 }}
+              />
+              {categoryQuery.trim().length > 0 && filteredCategories.length > 0 && (
+                <div className="chips" style={{ marginBottom: 6 }}>
+                  {filteredCategories.slice(0, 6).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="chip"
+                      aria-pressed={String(c.id) === categoryId}
+                      onClick={() => {
+                        setCategoryId(String(c.id));
+                        setUserPickedCategory(true);
+                        setCategoryQuery("");
+                      }}
+                    >
+                      {locale === "ur" && c.name_ur ? c.name_ur : c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <select
                 id="post-category"
                 value={categoryId}
@@ -744,7 +966,7 @@ export function PostJobView({
                   setUserPickedCategory(true);
                 }}
               >
-                {categories.map((c) => (
+                {(filteredCategories.length > 0 ? filteredCategories : categories).map((c) => (
                   <option key={c.id} value={c.id}>
                     {locale === "ur" && c.name_ur ? `${c.name_ur} (${c.name})` : `${c.name}${c.name_ur ? ` — ${c.name_ur}` : ""}`}
                   </option>
@@ -778,7 +1000,13 @@ export function PostJobView({
 
             <div className="field">
               <div className="row-between">
-                <label htmlFor="post-area">{locale === "ur" ? "لاہور کا علاقہ / محلہ" : "Lahore neighbourhood"}</label>
+                <label htmlFor="post-area">
+                  {isOffer
+                    ? locale === "ur" ? "سروس کا بنیادی علاقہ" : "Primary Service Area"
+                    : isGig
+                    ? locale === "ur" ? "کام کا علاقہ" : "Work Location"
+                    : locale === "ur" ? "لاہور کا علاقہ / محلہ" : "Service Location"}
+                </label>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={handleUseLocation}>
                   <IconMapPin size={14} aria-hidden="true" />
                   <span>{locale === "ur" ? "قریبی علاقہ خودکار چنیں" : "Use my location"}</span>
@@ -802,36 +1030,63 @@ export function PostJobView({
                   if (validateStep1()) setStep(2);
                 }}
               >
-                <span>{locale === "ur" ? "وقت اور قیمت منتخب کریں" : "Continue to Timing & Pricing"}</span>
+                <span>{locale === "ur" ? `جاری رکھیں: ${step2NavLabel}` : `Continue to ${step2NavLabel}`}</span>
                 <IconArrowRight size={16} className="rtl-flip" aria-hidden="true" />
               </button>
             </div>
           </div>
         )}
 
-        {/* STEP 2: SCHEDULE / APPOINTMENT, SIMPLIFIED 2-MODE PRICING & PHOTOS */}
+        {/* STEP 2: SCHEDULE / AVAILABILITY, TAILORED PRICING & PHOTOS */}
         <form ref={photoFormRef} style={{ display: step === 2 ? "flex" : "none", flexDirection: "column", gap: 18 }}>
           <div>
-            <h2 style={{ marginTop: 0 }}>
-              {locale === "ur" ? "وقت، قیمت اور تصاویر" : "Schedule, pricing & optional photos"}
-            </h2>
+            <h2 style={{ marginTop: 0 }}>{step2NavLabel}</h2>
             <p className="meta">
-              {locale === "ur"
+              {isOffer
+                ? locale === "ur"
+                  ? "اپنی دستیابی، سروس ریٹ اور کام کی تصاویر شامل کریں۔"
+                  : "Set your availability, starting or fixed rate, and optional portfolio work samples."
+                : isGig
+                ? locale === "ur"
+                  ? "شفٹ/آغاز کا وقت اور تنخواہ یا متوقع ریٹ طے کریں۔"
+                  : "Set the role schedule, pay structure, and optional workplace photos."
+                : locale === "ur"
                 ? "فوری مدد، آج/کل، یا مخصوص تاریخ اور وقت منتخب کریں۔"
-                : "Need someone right away or want to book a specific date & time? Choose below."}
+                : "Choose when you need help, how you want to price it, and optional reference photos."}
             </p>
           </div>
 
           <div className="field">
-            <span className="label">{locale === "ur" ? "کام کب کروانا ہے؟" : "When do you need help?"}</span>
+            <span className="label">
+              {isOffer
+                ? locale === "ur" ? "آپ کی دستیابی" : "Your availability"
+                : isGig
+                ? locale === "ur" ? "آغاز اور شیڈول" : "Start & schedule"
+                : locale === "ur" ? "کام کب کروانا ہے؟" : "When do you need help?"}
+            </span>
             <div className="quick-chips">
-              {[
-                { id: "asap", en: "Urgent / ASAP", ur: "فوری / ہنگامی" },
-                { id: "today", en: "Today", ur: "آج ہی" },
-                { id: "tomorrow", en: "Tomorrow", ur: "کل" },
-                { id: "scheduled", en: "Schedule Date & Time", ur: "تاریخ اور وقت طے کریں" },
-                { id: "flexible", en: "Flexible", ur: "مناسب وقت" },
-              ].map((t) => (
+              {(isOffer
+                ? [
+                    { id: "asap", en: "Available Today", ur: "آج دستیاب" },
+                    { id: "today", en: "Weekdays", ur: "ورکنگ ڈیز" },
+                    { id: "tomorrow", en: "Weekends & Events", ur: "ویک اینڈز اور ایونٹس" },
+                    { id: "flexible", en: "Flexible / By Appointment", ur: "ملاقات کے مطابق" },
+                  ]
+                : isGig
+                ? [
+                    { id: "asap", en: "Start Immediately", ur: "فوری آغاز" },
+                    { id: "today", en: "Part-Time / Shift", ur: "پارٹ ٹائم / شفٹ" },
+                    { id: "flexible", en: "Monthly / Ongoing", ur: "ماہانہ / مستقل" },
+                    { id: "scheduled", en: "Specific Event Date", ur: "مخصوص تاریخ اور وقت" },
+                  ]
+                : [
+                    { id: "asap", en: "Urgent / ASAP", ur: "فوری / ہنگامی" },
+                    { id: "today", en: "Today", ur: "آج ہی" },
+                    { id: "tomorrow", en: "Tomorrow", ur: "کل" },
+                    { id: "scheduled", en: "Schedule Date & Time", ur: "تاریخ اور وقت طے کریں" },
+                    { id: "flexible", en: "Flexible", ur: "مناسب وقت" },
+                  ]
+              ).map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -847,11 +1102,11 @@ export function PostJobView({
             </div>
           </div>
 
-          {urgency === "scheduled" && (
+          {!isOffer && urgency === "scheduled" && (
             <div className="card-subtle" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div className="row" style={{ gap: 6 }}>
                 <IconClock size={16} aria-hidden="true" />
-                <strong>{locale === "ur" ? "ملاقات / سروس کی تاریخ اور وقت" : "Pick your appointment date & time"}</strong>
+                <strong>{locale === "ur" ? "ملاقات / سروس کی تاریخ اور وقت" : "Pick your date & time"}</strong>
               </div>
               <div className="grid grid-2">
                 <div className="field">
@@ -894,7 +1149,7 @@ export function PostJobView({
             </div>
           )}
 
-          {(["7", "9", "10", "11"].includes(categoryId) || autoDetected?.femaleProviderSuggested || femaleProviderOnly) && (
+          {(isOffer || isGig || ["7", "9", "10", "11"].includes(categoryId) || autoDetected?.femaleProviderSuggested || femaleProviderOnly) && (
             <label className="check" style={{ padding: 12, borderRadius: "var(--r-sm)", background: "var(--graphite-1)", border: "1px solid var(--line)" }}>
               <input
                 type="checkbox"
@@ -902,9 +1157,23 @@ export function PostJobView({
                 onChange={(e) => setFemaleProviderOnly(e.target.checked)}
               />
               <span>
-                <strong>{locale === "ur" ? "صرف خاتون پروفیشنل کی ترجیح" : "Prefer a female provider"}</strong>
+                <strong>
+                  {isOffer
+                    ? locale === "ur" ? "خاتون سروس فراہم کنندہ (خاتون کاریگر)" : "Female service provider (خاتون کاریگر)"
+                    : isGig
+                    ? locale === "ur" ? "خاتون امیدوار کی ترجیح" : "Female applicant preferred"
+                    : locale === "ur" ? "صرف خاتون پروفیشنل کی ترجیح" : "Prefer a female provider"}
+                </strong>
                 <span className="hint" style={{ display: "block" }}>
-                  {locale === "ur"
+                  {isOffer
+                    ? locale === "ur"
+                      ? "خواتین اور فیملی گھرانوں کے لیے آپ کی پروفائل نمایاں ہوگی۔"
+                      : "Highlights you for women-only & family households across Lahore."
+                    : isGig
+                    ? locale === "ur"
+                      ? "خاتون ٹیوٹر، ملازمہ یا اسٹاف کی ترجیح واضح طور پر درج ہوگی۔"
+                      : "Highlights preference for female tutor, maid, or staff."
+                    : locale === "ur"
                     ? "آپ کی درخواست پر خاتون سروس فراہم کنندہ کی ترجیح واضح طور پر درج ہوگی۔"
                     : "Highlights that you prefer a female provider (ideal for salon, mehndi, tailoring, maids, or tuition)."}
                 </span>
@@ -912,110 +1181,22 @@ export function PostJobView({
             </label>
           )}
 
-          {/* Simplified 2-Choice Pricing */}
-          <div className="field">
-            <span className="label">{locale === "ur" ? "قیمت کا طریقہ" : "How would you like pricing?"}</span>
-            <div className="grid grid-2" style={{ gap: 10 }}>
-              <button
-                type="button"
-                className={`card-subtle ${pricingChoice === "quotes" ? "" : ""}`}
-                style={{
-                  textAlign: "start",
-                  cursor: "pointer",
-                  border: pricingChoice === "quotes" ? "2px solid var(--emerald-700)" : "1px solid var(--line)",
-                  background: pricingChoice === "quotes" ? "var(--emerald-soft)" : "var(--surface)",
-                }}
-                onClick={() => setPricingChoice("quotes")}
-              >
-                <strong style={{ display: "block" }}>
-                  {locale === "ur" ? "1. ریٹس منگوائیں (بہترین)" : "1. Get Quotes (Recommended)"}
-                </strong>
-                <span className="hint" style={{ display: "block", marginTop: 4 }}>
-                  {locale === "ur"
-                    ? "قریبی افراد اپنے ریٹ بھیجیں گے — آپ موازنہ کر کے بہترین چنیں۔"
-                    : "Nearby providers send private quotes — compare and pick the best offer."}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="card-subtle"
-                style={{
-                  textAlign: "start",
-                  cursor: "pointer",
-                  border: pricingChoice === "offer" ? "2px solid var(--emerald-700)" : "1px solid var(--line)",
-                  background: pricingChoice === "offer" ? "var(--emerald-soft)" : "var(--surface)",
-                }}
-                onClick={() => setPricingChoice("offer")}
-              >
-                <strong style={{ display: "block" }}>
-                  {locale === "ur" ? "2. اپنی قیمت تجویز کریں" : "2. Offer a Price"}
-                </strong>
-                <span className="hint" style={{ display: "block", marginTop: 4 }}>
-                  {locale === "ur"
-                    ? "اپنی متوقع رقم لکھیں (مقررہ یا بات چیت کے قابل)۔"
-                    : "State what you're ready to pay (fixed or negotiable)."}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {pricingChoice === "quotes" && (
-            <div className="stack-sm">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ width: "fit-content" }}
-                onClick={() => setShowOptionalBudget((v) => !v)}
-              >
-                {showOptionalBudget
-                  ? locale === "ur" ? "اندازاً بجٹ چھپائیں" : "Hide optional budget range"
-                  : locale === "ur" ? "+ اندازاً بجٹ شامل کریں (اختیاری)" : "+ Add an optional rough budget (helps providers quote accurately)"}
-              </button>
-              {showOptionalBudget && (
-                <div className="grid grid-2">
-                  <div className="field">
-                    <label htmlFor="post-bmin">{locale === "ur" ? "کم از کم (روپے)" : "From (PKR)"}</label>
-                    <input
-                      id="post-bmin"
-                      type="number"
-                      inputMode="numeric"
-                      min={100}
-                      step={50}
-                      placeholder={String(selectedCat?.typical_min_pkr || 1500)}
-                      value={budgetMin}
-                      onChange={(e) => setBudgetMin(e.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="post-bmax">{locale === "ur" ? "زیادہ سے زیادہ (روپے)" : "To (PKR)"}</label>
-                    <input
-                      id="post-bmax"
-                      type="number"
-                      inputMode="numeric"
-                      min={100}
-                      step={50}
-                      placeholder={String(selectedCat?.typical_max_pkr || 4000)}
-                      value={budgetMax}
-                      onChange={(e) => setBudgetMax(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {pricingChoice === "offer" && (
+          {/* Tailored Pricing / Service Rate / Gig Compensation */}
+          {isOffer ? (
             <div className="stack-sm">
               <div className="field">
-                <label htmlFor="post-price">{locale === "ur" ? "رقم (روپے)" : "Your offered amount (PKR)"}</label>
+                <label htmlFor="post-price">
+                  {offerNegotiable
+                    ? locale === "ur" ? "ابتدائی ریٹ (روپے)" : "Starting price (PKR)"
+                    : locale === "ur" ? "مقررہ سروس ریٹ (روپے)" : "Fixed service rate (PKR)"}
+                </label>
                 <input
                   id="post-price"
                   type="number"
                   inputMode="numeric"
                   min={100}
                   step={50}
-                  placeholder={String(selectedCat?.typical_min_pkr || 2000)}
+                  placeholder={String(selectedCat?.typical_min_pkr || 2500)}
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
                 />
@@ -1027,7 +1208,7 @@ export function PostJobView({
                   aria-pressed={offerNegotiable}
                   onClick={() => setOfferNegotiable(true)}
                 >
-                  {locale === "ur" ? "بات چیت کے قابل (Negotiable)" : "Negotiable"}
+                  {locale === "ur" ? "ابتدائی / بات چیت کے قابل" : "Starting from / Negotiable"}
                 </button>
                 <button
                   type="button"
@@ -1035,10 +1216,160 @@ export function PostJobView({
                   aria-pressed={!offerNegotiable}
                   onClick={() => setOfferNegotiable(false)}
                 >
-                  {locale === "ur" ? "مقررہ رقم (Fixed)" : "Fixed price"}
+                  {locale === "ur" ? "مقررہ ریٹ (Fixed)" : "Fixed rate"}
                 </button>
               </div>
             </div>
+          ) : (
+            <>
+              <div className="field">
+                <span className="label">
+                  {isGig
+                    ? locale === "ur" ? "تنخواہ / معاوضہ کا طریقہ" : "Pay / compensation"
+                    : locale === "ur" ? "قیمت کا طریقہ" : "How would you like pricing?"}
+                </span>
+                <div className="grid grid-2" style={{ gap: 10 }}>
+                  <button
+                    type="button"
+                    className="card-subtle"
+                    style={{
+                      textAlign: "start",
+                      cursor: "pointer",
+                      border: pricingChoice === "quotes" ? "2px solid var(--emerald-700)" : "1px solid var(--line)",
+                      background: pricingChoice === "quotes" ? "var(--emerald-soft)" : "var(--surface)",
+                    }}
+                    onClick={() => setPricingChoice("quotes")}
+                  >
+                    <strong style={{ display: "block" }}>
+                      {isGig
+                        ? locale === "ur" ? "1. متوقع تنخواہ پوچھیں" : "1. Ask Expected Pay"
+                        : locale === "ur" ? "1. ریٹس منگوائیں (بہترین)" : "1. Compare Quotes (Recommended)"}
+                    </strong>
+                    <span className="hint" style={{ display: "block", marginTop: 4 }}>
+                      {isGig
+                        ? locale === "ur"
+                          ? "امیدوار اپنے متوقع ریٹ یا تنخواہ کے ساتھ آفر بھیجیں گے۔"
+                          : "Local applicants share their expected rate or salary."
+                        : locale === "ur"
+                        ? "قریبی افراد اپنے ریٹ بھیجیں گے — آپ موازنہ کر کے بہترین چنیں۔"
+                        : "Nearby providers send private quotes — compare and pick the best offer."}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="card-subtle"
+                    style={{
+                      textAlign: "start",
+                      cursor: "pointer",
+                      border: pricingChoice === "offer" ? "2px solid var(--emerald-700)" : "1px solid var(--line)",
+                      background: pricingChoice === "offer" ? "var(--emerald-soft)" : "var(--surface)",
+                    }}
+                    onClick={() => setPricingChoice("offer")}
+                  >
+                    <strong style={{ display: "block" }}>
+                      {isGig
+                        ? locale === "ur" ? "2. تنخواہ / ریٹ مقرر کریں" : "2. Set Pay / Salary"
+                        : locale === "ur" ? "2. اپنی قیمت تجویز کریں" : "2. Name My Price"}
+                    </strong>
+                    <span className="hint" style={{ display: "block", marginTop: 4 }}>
+                      {isGig
+                        ? locale === "ur"
+                          ? "ماہانہ یا فی شفٹ معاوضہ درج کریں (مقررہ یا بات چیت کے قابل)۔"
+                          : "State the offered PKR pay (fixed or negotiable)."
+                        : locale === "ur"
+                        ? "اپنی متوقع رقم لکھیں (مقررہ یا بات چیت کے قابل)۔"
+                        : "State what you're ready to pay (fixed or negotiable)."}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {pricingChoice === "quotes" && (
+                <div className="stack-sm">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ width: "fit-content" }}
+                    onClick={() => setShowOptionalBudget((v) => !v)}
+                  >
+                    {showOptionalBudget
+                      ? locale === "ur" ? "اندازاً رینج چھپائیں" : "Hide optional budget range"
+                      : locale === "ur" ? "+ اندازاً بجٹ شامل کریں (اختیاری)" : "+ Add an optional rough range"}
+                  </button>
+                  {showOptionalBudget && (
+                    <div className="grid grid-2">
+                      <div className="field">
+                        <label htmlFor="post-bmin">{locale === "ur" ? "کم از کم (روپے)" : "From (PKR)"}</label>
+                        <input
+                          id="post-bmin"
+                          type="number"
+                          inputMode="numeric"
+                          min={100}
+                          step={50}
+                          placeholder={String(selectedCat?.typical_min_pkr || 1500)}
+                          value={budgetMin}
+                          onChange={(e) => setBudgetMin(e.target.value)}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="post-bmax">{locale === "ur" ? "زیادہ سے زیادہ (روپے)" : "To (PKR)"}</label>
+                        <input
+                          id="post-bmax"
+                          type="number"
+                          inputMode="numeric"
+                          min={100}
+                          step={50}
+                          placeholder={String(selectedCat?.typical_max_pkr || 4000)}
+                          value={budgetMax}
+                          onChange={(e) => setBudgetMax(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {pricingChoice === "offer" && (
+                <div className="stack-sm">
+                  <div className="field">
+                    <label htmlFor="post-price">
+                      {isGig
+                        ? locale === "ur" ? "تنخواہ / معاوضہ (روپے)" : "Offered pay / salary (PKR)"
+                        : locale === "ur" ? "رقم (روپے)" : "Your offered amount (PKR)"}
+                    </label>
+                    <input
+                      id="post-price"
+                      type="number"
+                      inputMode="numeric"
+                      min={100}
+                      step={50}
+                      placeholder={String(selectedCat?.typical_min_pkr || 2000)}
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                    />
+                  </div>
+                  <div className="chips">
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-pressed={offerNegotiable}
+                      onClick={() => setOfferNegotiable(true)}
+                    >
+                      {locale === "ur" ? "بات چیت کے قابل (Negotiable)" : "Negotiable"}
+                    </button>
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-pressed={!offerNegotiable}
+                      onClick={() => setOfferNegotiable(false)}
+                    >
+                      {locale === "ur" ? "مقررہ رقم (Fixed)" : "Fixed price"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {errors.price && <span className="field-error">{errors.price}</span>}
@@ -1047,7 +1378,13 @@ export function PostJobView({
             <ImagePicker
               name="photos"
               max={3}
-              label={locale === "ur" ? "تصاویر یا حوالہ جات (اختیاری، زیادہ سے زیادہ 3)" : "Photos or reference images (optional, up to 3)"}
+              label={
+                isOffer
+                  ? locale === "ur" ? "پورٹ فولیو / کام کی تصاویر (اختیاری، زیادہ سے زیادہ 3)" : "Portfolio & work samples (optional, up to 3)"
+                  : isGig
+                  ? locale === "ur" ? "کام کی جگہ یا ایونٹ کی تصاویر (اختیاری، زیادہ سے زیادہ 3)" : "Workplace or event photos (optional, up to 3)"
+                  : locale === "ur" ? "تصاویر یا حوالہ جات (اختیاری، زیادہ سے زیادہ 3)" : "Reference photos (optional, up to 3)"
+              }
             />
           )}
 
@@ -1077,7 +1414,15 @@ export function PostJobView({
                 {locale === "ur" ? "رازداری کا جائزہ اور اشاعت" : "Privacy Review & Publish"}
               </h2>
               <p className="meta">
-                {locale === "ur"
+                {isOffer
+                  ? locale === "ur"
+                    ? "آپ کی سروس لاہور ڈائریکٹری میں ظاہر ہوگی اور کسٹمرز آپ کو براہ راست میسج کر سکیں گے۔"
+                    : "Your service appears in Lahore's directory so customers can message you directly. Your phone stays private until you accept."
+                  : isGig
+                  ? locale === "ur"
+                    ? "مقامی امیدوار پرائیویٹ آفر بھیجیں گے — آپ کا فون اور پتا صرف منتخب فرد کو ملے گا۔"
+                    : "Applicants send private pitches. Your exact address & phone unlock only when you hire."
+                  : locale === "ur"
                   ? "صرف آپ کا علاقہ ظاہر ہوگا۔ مکان نمبر اور فون صرف آپ کے منتخب کردہ فرد کو ملے گا۔"
                   : "Only your Lahore neighbourhood is public. Exact address & phone unlock ONLY for the person you hire."}
               </p>
@@ -1086,13 +1431,15 @@ export function PostJobView({
             <div className="notice notice-privacy">
               <IconLock size={18} aria-hidden="true" />
               <div>
-                <strong>{title || "Your Request"}</strong>
+                <strong>{title || (isOffer ? "Your Service Offer" : isGig ? "Your Local Gig" : "Your Request")}</strong>
                 <p style={{ marginTop: 4, fontSize: "0.86rem" }}>
                   {selectedCat?.name} · {selectedArea?.name}, Lahore · {timingSummary} ·{" "}
-                  {pricingChoice === "offer" && price
+                  {(isOffer || pricingChoice === "offer") && price
                     ? `${pkr(Number(price))} (${offerNegotiable ? "Negotiable" : "Fixed"})`
                     : budgetMin || budgetMax
                     ? `${budgetMin ? pkr(Number(budgetMin)) : "Any"} – ${budgetMax ? pkr(Number(budgetMax)) : "Any"}`
+                    : isGig
+                    ? "Open to Expected Pay"
                     : "Open for Quotes"}
                 </p>
               </div>
@@ -1100,14 +1447,22 @@ export function PostJobView({
 
             <div className="field">
               <label htmlFor="post-landmark">
-                {locale === "ur" ? "قریبی مشہور جگہ یا بلاک (اختیاری، خفیہ)" : "Nearby landmark or block (optional, kept private)"}
+                {isOffer
+                  ? locale === "ur" ? "بنیادی علاقہ یا اسٹوڈیو نشانی (اختیاری)" : "Base area or studio landmark (optional)"
+                  : isGig
+                  ? locale === "ur" ? "کام کی جگہ کے قریب مشہور نشانی (اختیاری، خفیہ)" : "Workplace landmark (optional, kept private)"
+                  : locale === "ur" ? "قریبی مشہور جگہ یا بلاک (اختیاری، خفیہ)" : "Nearby landmark or block (optional, kept private)"}
               </label>
               <input
                 id="post-landmark"
                 type="text"
                 dir="auto"
                 maxLength={120}
-                placeholder={locale === "ur" ? "مثلاً: لبرٹی چوک کے قریب، بلاک سی" : "e.g. Near Liberty Market, Block C (no house number yet)"}
+                placeholder={
+                  isOffer
+                    ? locale === "ur" ? "مثلاً: گلبرگ 3 / ڈی ایچ اے میں ہوم وزٹس" : "e.g. Based in Gulberg III / Home visits across DHA"
+                    : locale === "ur" ? "مثلاً: لبرٹی چوک کے قریب، بلاک سی" : "e.g. Near Liberty Market, Block C (no house number yet)"
+                }
                 value={landmark}
                 onChange={(e) => setLandmark(e.target.value)}
               />
@@ -1150,9 +1505,11 @@ export function PostJobView({
                     ? locale === "ur"
                       ? "فون تصدیق کر کے شائع کریں"
                       : "Verify Phone & Publish"
-                    : locale === "ur"
-                    ? "درخواست شائع کریں (مفت)"
-                    : "Publish Request (Free)"}
+                    : isOffer
+                    ? locale === "ur" ? "سروس آفر شائع کریں" : "Publish Service Offer"
+                    : isGig
+                    ? locale === "ur" ? "مقامی گگ شائع کریں" : "Publish Local Gig"
+                    : locale === "ur" ? "درخواست شائع کریں" : "Publish Request"}
                 </span>
               </button>
             </div>

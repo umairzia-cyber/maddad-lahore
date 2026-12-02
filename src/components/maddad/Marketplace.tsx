@@ -1078,7 +1078,14 @@ export function MarketplaceView({
       {/* Grid count header + Category Post CTA + Example Lahore Listings toggle */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text)" }}>
-          {filtered.length} {locale === "ur" ? "سروسز لاہور میں" : "listings across Lahore"}
+          {filtered.length}{" "}
+          {selectedType === "service_request"
+            ? locale === "ur" ? "لائیو درخواستیں لاہور میں" : "open requests in Lahore"
+            : selectedType === "service_offer"
+            ? locale === "ur" ? "سروس آفرز لاہور میں" : "service offers in Lahore"
+            : selectedType === "job_opportunity"
+            ? locale === "ur" ? "مقامی گگز لاہور میں" : "local gigs in Lahore"
+            : locale === "ur" ? "اشتہارات لاہور میں" : "listings across Lahore"}
           {showExamples && demoJobs.length > 0 && (
             <span className="meta" style={{ fontWeight: 500, marginInlineStart: 8 }}>
               ({locale === "ur" ? "مثالیں شامل ہیں" : "includes [DEMO] examples"})
@@ -1119,12 +1126,26 @@ export function MarketplaceView({
             <IconSearch size={22} />
           </div>
           <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.25rem", margin: "0 0 8px" }}>
-            {locale === "ur" ? "ابھی کوئی لائیو درخواست نہیں ملی" : "No live listings match right now"}
+            {selectedType === "service_offer"
+              ? locale === "ur" ? "ابھی کوئی سروس آفر موجود نہیں" : "No service offers listed here yet"
+              : selectedType === "job_opportunity"
+              ? locale === "ur" ? "ابھی کوئی مقامی گگ موجود نہیں" : "No local gigs posted here yet"
+              : selectedType === "service_request"
+              ? locale === "ur" ? "ابھی کوئی لائیو درخواست موجود نہیں" : "No open requests here yet"
+              : locale === "ur" ? "ابھی کوئی لائیو اشتہار موجود نہیں" : "No live Lahore listings yet"}
           </h3>
           <p style={{ color: "var(--text-3)", fontSize: "0.92rem", margin: "0 0 20px" }}>
-            {locale === "ur"
-              ? "اپنی ضرورت مفت پوسٹ کریں یا لاہور کی مثالیں دیکھیں۔"
-              : "Be the first to post a free request in this category, or preview example Lahore listings."}
+            {selectedType === "service_offer"
+              ? locale === "ur"
+                ? "30 سیکنڈ میں اپنی ضرورت پوسٹ کریں — قریبی لاہور کاریگر آپ کو خود پرائیویٹ ریٹ بھیجیں گے۔"
+                : "Tell us what you need in 30 seconds — nearby Lahore pros will send you private quotes directly."
+              : selectedType === "job_opportunity"
+              ? locale === "ur"
+                ? "ملازمہ، ڈرائیور، ٹیوٹر یا پارٹ ٹائم مدد چاہیے؟ مقامی گگ پوسٹ کریں اور پرائیویٹ آفرز حاصل کریں۔"
+                : "Hiring a maid, driver, tutor, or part-time helper in Lahore? Post a gig to receive private pitches."
+              : locale === "ur"
+              ? "اپنے علاقے میں پہلی درخواست پوسٹ کریں — قریبی لاہور کاریگر آپ کو پرائیویٹ ریٹ بھیجیں گے۔"
+              : "Be the first in your area — post a request and nearby Lahore pros will quote privately."}
           </p>
           <div className="row" style={{ justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
             {onPost && (
@@ -1134,7 +1155,11 @@ export function MarketplaceView({
                 onClick={() => onPost(selectedCategory !== "all" ? selectedCategory : undefined)}
               >
                 <IconPlus size={16} />
-                <span>{locale === "ur" ? "مفت درخواست پوسٹ کریں" : "Post a Free Request"}</span>
+                <span>
+                  {selectedType === "job_opportunity"
+                    ? locale === "ur" ? "مقامی گگ پوسٹ کریں" : "Post a Local Gig"
+                    : locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}
+                </span>
               </button>
             )}
             {demoJobs.length > 0 && !showExamples && (
