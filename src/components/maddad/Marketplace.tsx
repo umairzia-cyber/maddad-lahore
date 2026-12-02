@@ -363,41 +363,109 @@ export function Hero({
             </p>
           )}
 
-          {/* Crisp Primary & Secondary Hero Actions */}
-          <div className="hero-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onPost()}
+          {/* Compact Dual Action Cards (balanced height alongside the 2x2 category carousel) */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(215px, 1fr))",
+              gap: 12,
+              margin: "12px 0 6px",
+              width: "100%",
+            }}
+          >
+            {/* Card 1: Need Help */}
+            <div
+              style={{
+                padding: "13px 14px",
+                borderRadius: "var(--r-md)",
+                background: "var(--graphite-2)",
+                border: "1px solid var(--emerald-line)",
+                boxShadow: "var(--sh-1)",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
             >
-              <IconPlus size={16} aria-hidden="true" />
-              <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onJoin}
-            >
-              <IconBriefcase size={15} aria-hidden="true" />
-              <span>
-                {user?.is_worker
-                  ? locale === "ur"
-                    ? "پرووائیڈر ہب کھولیں"
-                    : "Open Provider Hub"
-                  : locale === "ur"
-                  ? "سروس فراہم کریں"
-                  : "Offer Services"}
-              </span>
-              {!user?.is_worker && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span
-                  className="pill pill-ok"
-                  style={{ fontSize: "0.68rem", padding: "1px 7px", marginInlineStart: 2 }}
+                  style={{
+                    fontSize: "0.7rem",
+                    textTransform: "uppercase",
+                    fontWeight: 800,
+                    color: "var(--ok-text)",
+                    letterSpacing: "0.06em",
+                  }}
                 >
-                  {locale === "ur" ? "0% لانچ" : "0% Launch"}
+                  {locale === "ur" ? "مدد چاہیے" : "Need Help"}
                 </span>
-              )}
-            </button>
+                <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-2)", lineHeight: 1.45 }}>
+                  {locale === "ur"
+                    ? "اپنی ضرورت پوسٹ کریں اور قریبی کاریگروں کے پرائیویٹ ریٹس دیکھیں۔"
+                    : "Post what you need and compare private quotes."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onPost()}
+                style={{ width: "100%", justifyContent: "center" }}
+              >
+                <IconPlus size={15} aria-hidden="true" />
+                <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
+              </button>
+            </div>
+
+            {/* Card 2: Offer Services */}
+            <div
+              style={{
+                padding: "13px 14px",
+                borderRadius: "var(--r-md)",
+                background: "var(--graphite-2)",
+                border: "1px solid var(--warn-border)",
+                boxShadow: "var(--sh-1)",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span
+                  style={{
+                    fontSize: "0.7rem",
+                    textTransform: "uppercase",
+                    fontWeight: 800,
+                    color: "var(--warn-text)",
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  {locale === "ur" ? "سروس فراہم کریں · 0% لانچ" : "Offer Services · 0% Launch"}
+                </span>
+                <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-2)", lineHeight: 1.45 }}>
+                  {locale === "ur"
+                    ? "1 منٹ میں شناختی کارڈ تصدیق کریں اور قریبی کاموں پر ریٹ بھیجیں۔"
+                    : "Verify CNIC in 1 min and quote nearby jobs."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onJoin}
+                style={{ width: "100%", justifyContent: "center" }}
+              >
+                <IconBriefcase size={14} aria-hidden="true" />
+                <span>
+                  {user?.is_worker
+                    ? locale === "ur"
+                      ? "پرووائیڈر ہب کھولیں"
+                      : "Open Provider Hub"
+                    : locale === "ur"
+                    ? "سروس فراہم کریں"
+                    : "Offer Services"}
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className="hero-reassurance">
