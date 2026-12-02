@@ -56,7 +56,7 @@ export const CONTACT_VISIBLE: JobStatus[] = ["awarded", "in_progress", "completi
 export class AppError extends Error {
   constructor(
     message: string,
-    public code: "bad_request" | "forbidden" | "not_found" | "rate_limited" = "bad_request",
+    public code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" = "bad_request",
   ) {
     super(message);
   }

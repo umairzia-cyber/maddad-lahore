@@ -10,6 +10,7 @@ import { audit } from "./audit";
 import { createHmac } from "crypto";
 import { sessionSecret } from "./config";
 import { store } from "./store";
+import { chargeHireFee } from "./wallet";
 
 export type BidInput = ReturnType<typeof parseBid>;
 const parseBid = (form: FormData) =>
@@ -27,11 +28,19 @@ export async function submitBid(user: SessionUser, jobId: string, form: FormData
     return;
   }
 
-  const wp = await one<{ accepting_bids: boolean }>("SELECT accepting_bids FROM worker_profiles WHERE user_id=$1", [user.id]);
-  if (!wp) throw new AppError("Create a worker profile first.", "forbidden");
-  if (!wp.accepting_bids) throw new AppError("Turn on 'accepting bids' in your profile to bid.");
+  const wp = await one<{ accepting_bids: boolean; paused_until: Date | null }>(
+    "SELECT accepting_bids, paused_until FROM worker_profiles WHERE user_id=$1",
+    [user.id],
+  );
+  if (!wp) throw new AppError("Create a provider profile first.", "forbidden");
+  if (!wp.accepting_bids || (wp.paused_until && new Date(wp.paused_until) > new Date())) {
+    throw new AppError("Your alerts are currently paused. Resume receiving requests in your profile to send quotes.");
+  }
   const job = await getEligibleJob(user, jobId);
   if (!job) throw new AppError("This job isn't available for you to bid on.", "not_found");
+  if (job.listing_type === "service_offer") {
+    throw new AppError("This is a provider's service offer — contact them directly instead of submitting a quote.");
+  }
 
   const customerId = await tx(async (c) => {
     // Lock the job row so a concurrent award can't race with this bid.
@@ -77,6 +86,7 @@ export type BidCard = {
   id: string; worker_id: string; amount: number; timing_text: string; message: string; inclusions: string; exclusions: string;
   status: string; created_at: Date; updated_at: Date; worker_name: string | null; bio: string; experience_years: number | null;
   identity_status: string; rep: Reputation | undefined; categories: string[];
+  has_avatar?: boolean; hide_avatar_publicly?: boolean;
 };
 
 /** Customer-only: every bid on one of THEIR jobs, with reputation, for side-by-side comparison. */
@@ -89,6 +99,8 @@ export async function listBidsForCustomer(user: SessionUser, jobId: string): Pro
   const rows = await q<Omit<BidCard, "rep">>(
     `SELECT b.id, b.worker_id, b.amount, b.timing_text, b.message, b.inclusions, b.exclusions, b.status, b.created_at, b.updated_at,
             u.display_name AS worker_name, wp.bio, wp.experience_years, wp.identity_status::text AS identity_status,
+            (wp.avatar_storage_key IS NOT NULL AND NOT wp.hide_avatar_publicly) AS has_avatar,
+            wp.hide_avatar_publicly,
             COALESCE((SELECT array_agg(c.name) FROM worker_categories wc JOIN service_categories c ON c.id=wc.category_id WHERE wc.user_id=u.id),'{}') AS categories
      FROM bids b JOIN users u ON u.id=b.worker_id JOIN worker_profiles wp ON wp.user_id=u.id
      WHERE b.job_id=$1 AND b.status IN ('active','accepted') AND b.hidden_at IS NULL AND u.account_status='active'
@@ -122,7 +134,11 @@ export async function acceptBid(user: SessionUser, bidId: string, exactAddress?:
     return store.acceptBid(user.id, bidId, exactAddress);
   }
   return tx(async (c) => {
-    const b = await one<{ job_id: string; worker_id: string; status: string }>("SELECT job_id, worker_id, status FROM bids WHERE id=$1", [bidId], c);
+    const b = await one<{ job_id: string; worker_id: string; status: string; amount: number }>(
+      "SELECT job_id, worker_id, status, amount FROM bids WHERE id=$1",
+      [bidId],
+      c,
+    );
     if (!b) throw new AppError("Bid not found.", "not_found");
     const j = await one<{ status: JobStatus; customer_id: string; hidden_at: Date | null; title: string }>(
       "SELECT status, customer_id, hidden_at, title FROM jobs WHERE id=$1 FOR UPDATE", [b.job_id], c);
@@ -147,6 +163,7 @@ export async function acceptBid(user: SessionUser, bidId: string, exactAddress?:
     const bk = await one<{ id: string }>(
       `INSERT INTO bookings (job_id, customer_id, worker_id, accepted_bid_id) VALUES ($1,$2,$3,$4) RETURNING id`,
       [b.job_id, user.id, b.worker_id, bidId], c);
+    await chargeHireFee(b.worker_id, bk!.id, b.amount, c);
     await logStatus(c, b.job_id, "open", "awarded", user.id);
     await audit(user.id, "bid.accepted", "bid", bidId, {}, c);
 

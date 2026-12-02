@@ -7,6 +7,8 @@
  * 3. Detect safety preferences such as "Female Provider Only" for salon/maid jobs.
  */
 
+export type SuggestedUrgency = "asap" | "today" | "tomorrow" | null;
+
 export interface DetectedCategoryResult {
   categoryId: number;
   categorySlug: string;
@@ -15,6 +17,7 @@ export interface DetectedCategoryResult {
   confidence: "high" | "medium" | "low";
   matchedKeywords: string[];
   femaleProviderSuggested: boolean;
+  suggestedUrgency: SuggestedUrgency;
 }
 
 interface CategoryRule {
@@ -111,10 +114,93 @@ const CATEGORY_RULES: CategoryRule[] = [
     ],
   },
   {
+    id: 11,
+    slug: "tailoring",
+    name: "Tailoring & Stitching (Darzi)",
+    nameUr: "درزی و سلائی کڑھائی",
+    keywords: [
+      "darzi", "tailor", "tailoring", "stitch", "stitching", "silai", "silaai", "kapray",
+      "suit stitching", "shalwar kameez", "kameez", "lehnga", "lehenga", "kurta", "abaya",
+      "alteration", "alterations", "embroidery", "karhai", "pico", "fall", "blouse", "dressmaker",
+      "درزی", "سلائی", "کپڑے", "شلوار قمیض", "کڑھائی", "سوٹ", "آلٹریشن"
+    ],
+  },
+  {
+    id: 7,
+    slug: "education",
+    name: "Tutoring & Home Tuition",
+    nameUr: "ٹیوشن، قرآن و تعلیم",
+    keywords: [
+      "tutor", "tutoring", "tuition", "home tutor", "teacher", "ostad", "ustani",
+      "o level", "o-level", "a level", "a-level", "matric", "fsc", "mdcat", "ecat", "ielts",
+      "math", "maths", "physics", "chemistry", "english", "quran", "qari", "qaria", "hifz", "nazra",
+      "ٹیوشن", "ٹیوٹر", "استاد", "استانی", "قرآن", "قاری", "میتھ", "انگلش"
+    ],
+  },
+  {
+    id: 12,
+    slug: "moving-delivery",
+    name: "Moving, Shifting & Delivery",
+    nameUr: "شفٹنگ، لوڈر و ڈلیوری",
+    keywords: [
+      "moving", "mover", "movers", "shifting", "house shifting", "home shifting", "office shifting",
+      "packer", "packers", "loader", "shezore", "suzuki", "mazda", "truck", "pickup", "delivery",
+      "luggage", "furniture moving", "transport", "courier", "pick and drop",
+      "شفٹنگ", "لوڈر", "سوزوکی", "شہزور", "ڈلیوری", "سامان منتقلی", "پیکرز"
+    ],
+  },
+  {
+    id: 13,
+    slug: "events-catering",
+    name: "Events, Catering & Photography",
+    nameUr: "ایونٹس، کیٹرنگ و فوٹوگرافی",
+    keywords: [
+      "catering", "daig", "deg", "biryani", "event", "events", "decor", "decoration", "balloon",
+      "dholki", "mayun", "nikkah", "nikah", "mehndi decor", "stage", "birthday", "wedding",
+      "photographer", "photography", "videographer", "videography", "photoshoot", "drone", "tent", "qanaat",
+      "کیٹرنگ", "دیگ", "ایونٹ", "سجاوٹ", "فوٹوگرافر", "ویڈیو", "شادی", "سالگرہ"
+    ],
+  },
+  {
+    id: 14,
+    slug: "auto-mechanics",
+    name: "Car & Bike Services",
+    nameUr: "کار واش و مکینک سروس",
+    keywords: [
+      "car wash", "detailing", "car polish", "mechanic", "car mechanic", "bike mechanic", "tuning",
+      "puncture", "tyre", "tire", "car battery", "jumpstart", "oil change", "car ac", "denting",
+      "کار واش", "مکینک", "بائیک", "گاڑی", "پنکچر", "بیٹری", "ٹیوننگ"
+    ],
+  },
+  {
+    id: 15,
+    slug: "digital-tech",
+    name: "IT, Design & Digital Help",
+    nameUr: "کمپیوٹر، ڈیزائن و آئی ٹی",
+    keywords: [
+      "laptop", "computer", "pc", "windows", "wifi", "wi-fi", "router", "cctv", "camera install",
+      "website", "web design", "graphic design", "logo", "cv", "resume", "excel", "social media",
+      "phone repair", "mobile repair", "screen replacement", "printer", "it support",
+      "لیپ ٹاپ", "کمپیوٹر", "وائی فائی", "سی سی ٹی وی", "ویب سائٹ", "گرافک ڈیزائن", "موبائل مرمت"
+    ],
+  },
+  {
+    id: 8,
+    slug: "jobs-work",
+    name: "Local Jobs, Staff & Gigs",
+    nameUr: "مقامی ملازمتیں، ڈرائیور و گگز",
+    keywords: [
+      "driver", "personal driver", "family driver", "guard", "security guard", "chowkidar",
+      "office boy", "helper", "shop staff", "salesman", "cashier", "receptionist", "part time",
+      "full time", "errand", "mali", "gardener",
+      "ڈرائیور", "گارڈ", "چوکیدار", "آفس بوائے", "مالی", "ملازمت", "جاب"
+    ],
+  },
+  {
     id: 6,
     slug: "painting",
     name: "Painting & Renovation",
-    nameUr: "پینٹنگ اور تزئین و آرائش",
+    nameUr: "پینٹنگ و تزئین",
     keywords: [
       "painter", "painting", "paint", "rang", "rung", "wall paint", "distemper", "plastic emulsion",
       "weather sheet", "primer", "putty", "potti", "polish", "furniture polish", "wood polish",
@@ -130,15 +216,49 @@ const FEMALE_KEYWORDS = [
   "خاتون", "خواتین", "لیڈیز", "لڑکی", "باجی"
 ];
 
+const URGENCY_ASAP_KEYWORDS = [
+  "urgent", "urgently", "emergency", "asap", "right now", "immediately", "abhi", "fori", "fauri", "jaldi",
+  "فوری", "ابھی", "ایمرجنسی", "جلدی"
+];
+
+const URGENCY_TODAY_KEYWORDS = [
+  "today", "aaj", "aj", "this evening", "tonight", "aaj shaam", "آج"
+];
+
+const URGENCY_TOMORROW_KEYWORDS = [
+  "tomorrow", "kal", "aglay din", "کل"
+];
+
+export function detectUrgency(text: string): SuggestedUrgency {
+  if (!text || text.trim().length < 2) return null;
+  const normalized = text.toLowerCase();
+  if (URGENCY_ASAP_KEYWORDS.some((kw) => matchesKeyword(normalized, kw))) return "asap";
+  if (URGENCY_TOMORROW_KEYWORDS.some((kw) => matchesKeyword(normalized, kw))) return "tomorrow";
+  if (URGENCY_TODAY_KEYWORDS.some((kw) => matchesKeyword(normalized, kw))) return "today";
+  return null;
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesKeyword(normalizedText: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase();
+  // Use strict word boundaries for ASCII/Latin keywords so short tokens like "ac", "nal", "fan", "db"
+  // never trigger false positives inside unrelated words ("packing", "back", "crack", "personal", "final").
+  if (/^[a-z0-9\s-]+$/i.test(kw)) {
+    return new RegExp(`\\b${escapeRegex(kw)}\\b`, "i").test(normalizedText);
+  }
+  return normalizedText.includes(kw);
+}
+
 export function detectSmartCategory(text: string): DetectedCategoryResult | null {
   if (!text || text.trim().length < 3) return null;
 
   const normalized = text.toLowerCase();
 
   // Check female provider preference
-  const femaleProviderSuggested = FEMALE_KEYWORDS.some((kw) =>
-    normalized.includes(kw.toLowerCase())
-  );
+  const femaleProviderSuggested = FEMALE_KEYWORDS.some((kw) => matchesKeyword(normalized, kw));
 
   let bestRule: CategoryRule | null = null;
   let maxMatches = 0;
@@ -147,8 +267,7 @@ export function detectSmartCategory(text: string): DetectedCategoryResult | null
   for (const rule of CATEGORY_RULES) {
     const hits: string[] = [];
     for (const kw of rule.keywords) {
-      // Word boundary match or inclusion
-      if (normalized.includes(kw.toLowerCase())) {
+      if (matchesKeyword(normalized, kw)) {
         hits.push(kw);
       }
     }
@@ -175,5 +294,6 @@ export function detectSmartCategory(text: string): DetectedCategoryResult | null
     matchedKeywords: matchedList,
     femaleProviderSuggested:
       femaleProviderSuggested || bestRule.slug === "beauty-salon",
+    suggestedUrgency: detectUrgency(text),
   };
 }

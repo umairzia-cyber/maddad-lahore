@@ -4,31 +4,31 @@ import { appName } from "@/lib/config";
 import { IconInfo, IconPlus, IconWrench, IconCheck, IconShieldCheck } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "Help Center & FAQ · Maddadgaar Lahore",
-  description: "Answers to common questions about requesting services, hiring technicians, and offering skilled work on Madadgaar Lahore.",
+  title: "Help Center & FAQ · Madadgaar Lahore",
+  description: "Answers to common questions about requesting services, offering your skills, and hiring locally across Lahore on Madadgaar.",
 };
 
 export default function HelpPage() {
   const faqs = [
     {
-      q: "How does requesting a service or posting work?",
-      a: "Click 'Request a Service / Post Job' at the top of any page. Select whether you need a repair or service, are offering your professional services, or are hiring for a local service role. Fill out the simple wizard with your title, category, budget, and neighborhood in Lahore. Your request goes live immediately to qualified local technicians.",
+      q: "How does posting a request or offering a service work?",
+      a: "Click 'Post a request' at the top of any page. Choose whether you need help, are offering a service, or are hiring for a local gig/role. Pick from 16 Lahore categories (from home salon & mehndi, maids, darzi, and tutoring to shifting, events, car care, IT, and home repairs), choose your neighbourhood, and publish for free.",
     },
     {
       q: "How much does it cost to use Madadgaar?",
-      a: "Posting service requests, browsing technicians, submitting quotes, and contacting providers is completely free. We do not charge posting fees or commissions on your work.",
+      a: "Posting requests, browsing listings, sending quotes, and chatting privately are completely free. We do not charge posting fees or take any commission on your work.",
     },
     {
       q: "Who pays for the service, and how?",
-      a: "All payments are made directly between the client and the technician or service provider. Most users in Lahore pay via cash in hand or instant Raast / JazzCash / EasyPaisa transfer after inspection of the completed job. Madadgaar never touches or holds user funds.",
+      a: "All payments are settled directly between the client and the service provider. Most users in Lahore pay via cash in hand or instant Raast / JazzCash / EasyPaisa transfer once the service is completed. Madadgaar never touches or holds user funds.",
     },
     {
       q: "Why is my exact address kept private?",
-      a: "To safeguard community privacy and security. Anyone on the internet can see that an ad is in 'Gulberg III' or 'DHA Phase 5', but only the person you choose to deal with receives your street details and house landmark.",
+      a: "To safeguard community privacy and family security. Public visitors only see your general area (like 'Gulberg' or 'DHA Phase 5'); your exact house number and phone unlock strictly for the single person you choose to hire.",
     },
     {
-      q: "How do I offer my services as a plumber, electrician, tutor, or contractor?",
-      a: "You can click 'Offer Services' to set up your provider profile, or post a classified ad under 'Offer a Service'. You can also browse open service requests in your Lahore neighborhood and submit clear bids with your arrival time and estimated labour cost.",
+      q: "How do I offer my services (darzi, mehndi, tutor, loader, maid, technician, freelancer, etc.)?",
+      a: "Click 'Offer Services' to create your provider profile, pick one or more categories and Lahore neighbourhoods, and start sending private quotes on open requests — or post under 'Offer a Service' directly.",
     },
     {
       q: "What should I do if a buyer or provider does not show up?",
@@ -58,7 +58,7 @@ export default function HelpPage() {
         </div>
 
         <p style={{ fontSize: "1.05rem", lineHeight: 1.65, color: "var(--text-2)", marginBottom: 32 }}>
-          Everything you need to know about using {appName} for home maintenance, technician bookings, skilled trades, and local service jobs in Lahore.
+          Everything you need to know about using {appName} to find or offer everyday local services, home help, tutoring, tailoring, shifting, events, repairs, and gigs across Lahore.
         </p>
 
         <div style={{ display: "grid", gap: 20, marginBottom: 36 }}>

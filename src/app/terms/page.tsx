@@ -16,13 +16,13 @@ export default function Terms() {
 
         <ol style={{ color: "var(--text)", lineHeight: 1.75, paddingLeft: 22, display: "grid", gap: 16 }}>
           <li>
-            <strong>Local Services Marketplace &amp; Technology Platform:</strong> {appName} operates exclusively as an online communications and listing platform connecting clients and households with independent service providers, tradespeople, and technicians in Lahore. {appName} is not an employer, contractor, or guarantor of any service performed.
+            <strong>Local Services Marketplace &amp; Technology Platform:</strong> {appName} operates exclusively as an online communications and listing platform connecting clients and households with independent local service providers, tutors, tailors, movers, freelancers, and tradespeople in Lahore. {appName} is not an employer, contractor, or guarantor of any service performed.
           </li>
           <li>
-            <strong>Service Requests &amp; Work Scope:</strong> Clients posting service requests warrant that they have lawful authority over the premises where work is to be performed. Clients and technicians are responsible for confirming the scope of work and pricing prior to commencement.
+            <strong>Service Requests &amp; Work Scope:</strong> Clients posting service requests warrant that they have lawful authority over the premises where work is to be performed. Both parties are responsible for confirming scope, deliverables, and pricing prior to commencement.
           </li>
           <li>
-            <strong>Independent Service Providers:</strong> Plumbers, electricians, cleaners, tutors, and freelance contractors offering services through {appName} are independent contractors and not employees of {appName}. {appName} does not supervise, schedule, direct, or insure their work.
+            <strong>Independent Service Providers:</strong> Beauticians, tailors, tutors, cleaners, movers, caterers, technicians, and freelance contractors offering services through {appName} are independent providers and not employees of {appName}. {appName} does not supervise, schedule, direct, or insure their work.
           </li>
           <li>
             <strong>Direct Payment &amp; Zero Escrow:</strong> All monetary payments (cash, Raast, mobile banking) are settled directly between users. {appName} holds zero user funds, operates no escrow service, charges no hidden buyer commissions, and cannot issue monetary refunds.

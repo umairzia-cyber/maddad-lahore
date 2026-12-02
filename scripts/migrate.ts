@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "fs";
 import path from "path";
 import { Pool } from "pg";
 
-/** Versioned SQL migrations: runs migrations/*.sql in filename order, once each, each in a transaction. */
+/** Versioned SQL migrations: runs numbered migrations/NNNN_*.sql in filename order, once each, each in a transaction.
+ *  Supabase-specific scripts (e.g. supabase_setup.sql) are excluded so local PostgreSQL migrations succeed cleanly. */
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set.");
   const url = process.env.DATABASE_URL;
@@ -18,7 +19,7 @@ async function main() {
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
   const done = new Set((await pool.query("SELECT name FROM schema_migrations")).rows.map((r) => r.name));
   const dir = path.resolve("migrations");
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const f of readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort()) {
     if (done.has(f)) continue;
     const c = await pool.connect();
     try {

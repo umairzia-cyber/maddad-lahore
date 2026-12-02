@@ -12,8 +12,8 @@ import {
 } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "Payments & Trust · Maddadgaar Lahore",
-  description: "Learn how direct payment, completion codes, privacy, and technician independence work in Maddadgaar Lahore.",
+  title: "Payments & Trust · Madadgaar Lahore",
+  description: "Learn how direct payment, completion codes, address privacy, and independent providers work on Madadgaar Lahore.",
 };
 
 export default function Payments() {
@@ -27,26 +27,26 @@ export default function Payments() {
             Payments, Trust &amp; Operating Rules
           </h1>
           <p style={{ color: "var(--text-2)", fontSize: "0.95rem", margin: 0, lineHeight: 1.5 }}>
-            Maddad is an open bulletin board connecting customers and independent plumbing &amp; electrical technicians in Lahore.
+            Madadgaar is an open local marketplace connecting people in Lahore with independent providers across everyday services, home help, tailoring, tutoring, shifting, events, repairs, and gigs.
           </p>
         </div>
 
         {/* Payment Policy Alert */}
         <div
           style={{
-            background: "linear-gradient(180deg, rgba(124, 58, 237, 0.1) 0%, rgba(13, 17, 23, 0.95) 100%)",
-            border: "1px solid var(--violet-700)",
-            borderLeft: "4px solid var(--violet-400)",
-            borderRadius: "var(--radius-sm)",
+            background: "var(--emerald-soft)",
+            border: "1px solid var(--emerald-line)",
+            borderInlineStart: "4px solid var(--emerald-700)",
+            borderRadius: "var(--r-sm)",
             padding: "16px 18px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--violet-200)", fontWeight: 700, fontSize: "1rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ok-text)", fontWeight: 700, fontSize: "1rem" }}>
             <IconBanknote size={20} />
             <span>Direct Settlement — No Escrow, No Holding Funds</span>
           </div>
           <p style={{ margin: "8px 0 0", fontSize: "0.88rem", color: "var(--text-2)", lineHeight: 1.6 }}>
-            {appName} <strong>does not hold, process, guarantee or refund money</strong>. There is no escrow, digital wallet balance, or platform commission. Customer and technician agree on how and when to pay (Cash on site, JazzCash, EasyPaisa, or bank transfer) directly.
+            {appName} <strong>does not hold, process, guarantee or refund money</strong>. There is no escrow, digital wallet balance, or platform commission. Both sides agree on how and when to pay (Cash in hand, Raast, JazzCash, EasyPaisa, or bank transfer) directly.
           </p>
         </div>
 
@@ -59,18 +59,18 @@ export default function Payments() {
               <span>4-Digit Completion Code</span>
             </div>
             <p style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: 0, lineHeight: 1.5 }}>
-              The customer sees a 4-digit code on their booking. Sharing this code with the technician records that the customer acknowledged the work was completed. <strong>It is a status acknowledgment record, not payment escrow.</strong>
+              The client sees a 4-digit code on their booking. Sharing this code with the provider records that the client acknowledged the work was completed. <strong>It is a status acknowledgment record, not payment escrow.</strong>
             </p>
           </div>
 
-          {/* Card 2: Workers Independent */}
+          {/* Card 2: Providers Independent */}
           <div className="plate" style={{ padding: 18 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-1)", fontWeight: 700, marginBottom: 6 }}>
               <IconShieldCheck size={18} color="var(--violet-400)" />
-              <span>Technicians are Independent</span>
+              <span>Providers are Independent</span>
             </div>
             <p style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: 0, lineHeight: 1.5 }}>
-              Maddad does not employ, dispatch, or supervise technicians. Customers freely evaluate submitted bids and choose who to hire based on price, arrival time, and reputation.
+              Madadgaar does not employ, dispatch, or supervise providers. You freely compare submitted quotes and choose who to hire based on price, availability, and real past reviews.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export default function Payments() {
               <span>Strict Privacy by Default</span>
             </div>
             <p style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: 0, lineHeight: 1.5 }}>
-              During the open bidding phase, technicians only see your general Lahore neighbourhood (e.g. Gulberg, DHA). Your exact street address and phone number are revealed only to the single technician you choose to hire.
+              During open quoting, providers only see your general Lahore neighbourhood (e.g. Gulberg, DHA, Johar Town). Your exact street address and phone number unlock only for the single person you choose to hire.
             </p>
           </div>
 
@@ -92,7 +92,7 @@ export default function Payments() {
               <span>NADRA Disclaimer</span>
             </div>
             <p style={{ fontSize: "0.85rem", color: "var(--text-2)", margin: 0, lineHeight: 1.5 }}>
-              Technicians may upload identity documents for internal manual review. An &ldquo;ID reviewed&rdquo; badge is <strong>not</strong> a NADRA or police record check and does not guarantee skill or workmanship.
+              Service providers may upload identity documents for internal manual review. An &ldquo;ID reviewed&rdquo; badge is <strong>not</strong> a NADRA or police record check and does not guarantee skill or service quality.
             </p>
           </div>
         </div>
@@ -113,9 +113,9 @@ export default function Payments() {
           <Link href="/" className="btn btn-secondary">
             <span>← Back to Marketplace</span>
           </Link>
-          <Link href="/?view=post" className="btn btn-primary">
-            <span>Post a Job in Lahore</span>
-            <IconArrowRight size={16} />
+          <Link href="/jobs/new" className="btn btn-primary">
+            <span>Post a Request in Lahore</span>
+            <IconArrowRight size={16} className="rtl-flip" />
           </Link>
         </div>
       </div>

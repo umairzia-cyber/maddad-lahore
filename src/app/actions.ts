@@ -3,23 +3,26 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
-  requestOtp, verifyOtp, logout, requireUser, requireActive, requireWorker, requireAdmin, loginAsDemoUser,
+  requestOtp, verifyOtp, logout, getUser, requireUser, requireActive, requireWorker, requireAdmin, loginAsDemoUser,
 } from "@/lib/auth";
 import { AppError } from "@/lib/state";
 import { DEMO_ACCOUNTS, demoAccountsEnabled } from "@/lib/config";
 import { normalizePkPhone, maskSensitiveContact } from "@/lib/phone";
-import { reportError } from "@/lib/logger";
-import { createDraft, publishJob, cancelJob, createAndPublishJob } from "@/lib/jobs";
+import { log, reportError } from "@/lib/logger";
+import { createDraft, publishJob, cancelJob, updateOpenJob, createAndPublishJob, categoriesAndAreas, getEligibleJob } from "@/lib/jobs";
+import { emitRealtimeEvent } from "@/lib/events";
 import { submitBid, withdrawBid, acceptBid, listBidsForCustomer, BidCard } from "@/lib/bids";
 import { progress, reportProblem, Action } from "@/lib/bookings";
 import { submitReview, createReport } from "@/lib/reviews";
 import {
-  saveWorkerProfile, addWorkerPhoto, removeWorkerPhoto, submitIdentity, updateNotificationPrefs,
-  updateDisplayName, submitAppeal, deleteAccount,
+  saveWorkerProfile, addWorkerPhoto, removeWorkerPhoto, uploadWorkerAvatar, removeWorkerAvatar,
+  submitIdentity, updateNotificationPrefs, updateDisplayName, submitAppeal, deleteAccount,
 } from "@/lib/account";
+import { creditProviderWallet } from "@/lib/wallet";
 import { moderate, addReportNote, closeAppeal, decideIdentity, updateSettings, adminExpandJob } from "@/lib/admin";
 import { q, one, isPostgresAvailable } from "@/lib/db";
 import { store } from "@/lib/store";
+import { rateLimit } from "@/lib/ratelimit";
 import { collectSignup, collectJobLead, collectBidActivity } from "@/lib/supabase";
 
 export type FormState = { error?: string; ok?: string; devCode?: string; phone?: string; jobId?: string; next?: string } | null;
@@ -80,9 +83,10 @@ export async function signUpAction(_: FormState, f: FormData): Promise<FormState
 export async function verifyOtpAction(_: FormState, f: FormData): Promise<FormState> {
   return wrap(async () => {
     const phone = str(f, "phone");
-    await verifyOtp(phone, str(f, "code"));
+    const verifiedUser = await verifyOtp(phone, str(f, "code"));
 
-    // If registration metadata was provided, initialize user profile honestly
+    // If registration metadata was provided, initialize user profile honestly using the verified user directly
+    // (avoids calling React.cache(getUser) in the same request after cookies().set())
     const name = str(f, "name").trim();
     const role = str(f, "role").trim() === "worker" ? "technician" : "customer";
     const trade = str(f, "trade").trim();
@@ -90,28 +94,63 @@ export async function verifyOtpAction(_: FormState, f: FormData): Promise<FormSt
 
     if (name) {
       try {
-        const u = await requireUser();
-        await updateDisplayName(u, name);
+        await updateDisplayName(verifiedUser, name);
         if (str(f, "role") === "worker") {
-          const profileFd = new FormData();
-          profileFd.set("bio", `${name} · Independent Technician in Lahore`);
-          // Honest onboarding: do not inject fake 3-years experience claim
-          profileFd.set("accepting_bids", "on");
-          if (trade === "electrical") {
-            profileFd.append("categories", "2");
-          } else if (trade === "both") {
-            profileFd.append("categories", "1");
-            profileFd.append("categories", "2");
-          } else {
-            profileFd.append("categories", "1");
-          }
-          await saveWorkerProfile(u, profileFd);
-        }
+          const { categories, areas } = await categoriesAndAreas();
+          const validCatIds = new Set(categories.map((c) => c.id));
+          const validAreaIds = new Set(areas.map((a) => a.id));
 
+          const profileFd = new FormData();
+          profileFd.set("displayName", name);
+          profileFd.set("bio", `${name} · Independent local service provider in Lahore.`);
+          profileFd.set("experienceYears", "0");
+          profileFd.set("acceptingBids", "on");
+          profileFd.set("pauseMode", "active");
+
+          const selectedCatIds = f
+            .getAll("categoryIds")
+            .map((v) => Number(v))
+            .filter((n) => Number.isInteger(n) && validCatIds.has(n));
+          if (selectedCatIds.length > 0) {
+            for (const cid of new Set(selectedCatIds)) {
+              profileFd.append("categoryIds", String(cid));
+            }
+          } else if (trade === "electrical") {
+            profileFd.append("categoryIds", "2");
+          } else if (trade === "both") {
+            profileFd.append("categoryIds", "1");
+            profileFd.append("categoryIds", "2");
+          } else {
+            profileFd.append("categoryIds", String(categories[0]?.id ?? 16));
+          }
+
+          const selectedAreaIds = f
+            .getAll("areaIds")
+            .map((v) => Number(v))
+            .filter((n) => Number.isInteger(n) && validAreaIds.has(n));
+          if (selectedAreaIds.length > 0) {
+            for (const aid of new Set(selectedAreaIds)) {
+              profileFd.append("areaIds", String(aid));
+            }
+          } else {
+            const matchedArea = areas.find(
+              (a) => a.name.toLowerCase() === area.toLowerCase() || a.name.toLowerCase().includes(area.toLowerCase()),
+            );
+            profileFd.append("areaIds", String(matchedArea?.id ?? areas[0]?.id ?? 1));
+          }
+          await saveWorkerProfile(verifiedUser, profileFd);
+        }
+      } catch (err) {
+        const digest = (err as { digest?: string })?.digest;
+        if (typeof digest === "string" && digest.startsWith("NEXT_")) throw err;
+        log.warn("verify_otp_profile_init_failed", { err, role });
+      }
+
+      try {
         // Collect signup lead only AFTER verified OTP authentication
         await collectSignup({ name, phone, role, trade, area });
-      } catch {
-        // Non-blocking
+      } catch (err) {
+        log.warn("collect_signup_failed", { err });
       }
     }
 
@@ -154,7 +193,8 @@ export async function saveNameAction(_: FormState, f: FormData): Promise<FormSta
 }
 export async function prefsAction(_: FormState, f: FormData): Promise<FormState> {
   return wrap(async () => {
-    await updateNotificationPrefs(await requireUser(), f.get("in_app") === "on");
+    await updateNotificationPrefs(await requireUser(), f.get("in_app") === "on", f.get("whatsapp") === "on");
+    revalidatePath("/account");
     return { ok: "Saved." };
   });
 }
@@ -195,11 +235,17 @@ export async function createAndPublishJobAction(_: FormState, f: FormData): Prom
     const id = await createAndPublishJob(u, f);
     try {
       const priceVal = Number(f.get("price")) || Number(f.get("budgetMin")) || null;
+      const { categories, areas } = await categoriesAndAreas();
+      const catIdNum = Number(f.get("categoryId"));
+      const areaIdNum = Number(f.get("areaId"));
+      const resolvedCatName =
+        str(f, "categoryName") || categories.find((c) => c.id === catIdNum)?.name || "Local Service";
+      const resolvedAreaName = areas.find((a) => a.id === areaIdNum)?.name || "Lahore";
       await collectJobLead({
         title: str(f, "title"),
         description: str(f, "description"),
-        category: str(f, "categoryName") || (str(f, "categoryId") === "2" ? "Electrical" : "Plumbing"),
-        area: str(f, "areaId"),
+        category: resolvedCatName,
+        area: resolvedAreaName,
         budgetMin: Number(f.get("budgetMin")) || priceVal,
         budgetMax: Number(f.get("budgetMax")) || priceVal,
         customerPhone: u.phone,
@@ -216,31 +262,59 @@ export async function createAndPublishJobAction(_: FormState, f: FormData): Prom
 
 export async function submitInquiryAction(_: FormState, f: FormData): Promise<FormState> {
   return wrap(async () => {
-    const jobId = str(f, "jobId");
-    const message = str(f, "message").trim();
-    const offerPrice = f.get("offerPrice") ? Number(f.get("offerPrice")) : null;
+    const jobId = str(f, "jobId").trim();
+    const rawMessage = str(f, "message").trim();
+    const offerPriceRaw = f.get("offerPrice") ? Number(f.get("offerPrice")) : null;
+    const offerPrice = offerPriceRaw && Number.isInteger(offerPriceRaw) && offerPriceRaw > 0 ? offerPriceRaw : null;
     const phoneInput = str(f, "phone").trim();
 
     if (!jobId) throw new AppError("Listing is required.");
-    if (!message || message.length < 3) throw new AppError("Please write a message of at least 3 characters.");
+    if (!rawMessage || rawMessage.length < 3 || rawMessage.length > 1500) {
+      throw new AppError("Please write a message between 3 and 1500 characters.");
+    }
 
-    const u = await requireUser().catch(() => null);
+    const u = await getUser();
+    if (u && u.account_status !== "active") {
+      throw new AppError("Your account is restricted. You can't send inquiries.", "forbidden");
+    }
     const senderPhone = u?.phone || (phoneInput ? normalizePkPhone(phoneInput) : null);
     if (!senderPhone) throw new AppError("Please provide a valid Pakistani mobile number.");
 
+    await rateLimit(`inquiry:${u?.id || senderPhone}`, 20, 3600);
+    const message = maskSensitiveContact(rawMessage);
+
     if (await isPostgresAvailable()) {
-      await q(
-        `INSERT INTO listing_inquiries (listing_id, sender_id, sender_phone, message, offer_amount, inquiry_type)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [jobId, u?.id || null, senderPhone, message, offerPrice, offerPrice ? "offer" : "question"]
+      const job = await one<{ customer_id: string; title: string; status: string }>(
+        `SELECT customer_id, title, status::text FROM jobs WHERE id=$1 AND hidden_at IS NULL`,
+        [jobId],
       );
-      const [job] = await q<{ customer_id: string; title: string }>(`SELECT customer_id, title FROM jobs WHERE id=$1`, [jobId]);
-      if (job) {
-        await q(
-          `INSERT INTO notifications (user_id, type, title, body, ref_type, ref_id) VALUES ($1, 'inquiry_received', 'New Inquiry on your listing', $2, 'job', $3)`,
-          [job.customer_id, `Someone inquired: "${message.slice(0, 80)}"`, jobId]
-        );
+      if (!job || job.status !== "open") {
+        throw new AppError("This listing is no longer open for inquiries.", "not_found");
       }
+      await q(
+        `INSERT INTO listing_inquiries (listing_id, sender_id, sender_phone, message, offer_amount, inquiry_type, thread_worker_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [jobId, u?.id || null, senderPhone, message, offerPrice, offerPrice ? "offer" : "question", u?.id || null],
+      );
+      await q(
+        `INSERT INTO notifications (user_id, type, title, body, ref_type, ref_id) VALUES ($1, 'inquiry_received', 'New Inquiry on your listing', $2, 'job', $3)`,
+        [job.customer_id, `Someone inquired: "${message.slice(0, 80)}"`, jobId],
+      );
+    } else {
+      const job = store.jobs.get(jobId);
+      if (!job || job.status !== "open" || job.hidden_at) {
+        throw new AppError("This listing is no longer open for inquiries.", "not_found");
+      }
+      const offerPrefix = offerPrice ? `[Offer: Rs ${offerPrice.toLocaleString("en-PK")}] ` : "";
+      const threadId = u?.id || `guest:${senderPhone}`;
+      store.sendJobMessage(
+        jobId,
+        threadId,
+        `${offerPrefix}${message}`,
+        "worker",
+        u?.display_name || "Interested User",
+        threadId,
+      );
     }
     revalidatePath("/", "layout");
     return { ok: "Your inquiry has been sent to the poster!" };
@@ -257,15 +331,67 @@ export type ChatMessageDto = {
   created_at: string;
 };
 
+async function canAccessJobChat(
+  u: Awaited<ReturnType<typeof requireUser>>,
+  jobId: string,
+  isPg: boolean,
+): Promise<{ allowed: boolean; customerId: string | null }> {
+  const isAdmin = u.is_admin && u.account_status === "active";
+  if (!isPg) {
+    const j = store.jobs.get(jobId);
+    if (!j || j.hidden_at) return { allowed: false, customerId: null };
+    const isCustomer = j.customer_id === u.id;
+    const isBidder = Array.from(store.bids.values()).some((b) => b.job_id === jobId && b.worker_id === u.id);
+    const isBookingParty = Array.from(store.bookings.values()).some(
+      (bk) => bk.job_id === jobId && (bk.customer_id === u.id || bk.worker_id === u.id),
+    );
+    const isEligible = j.status === "open" && u.is_worker && store.getEligibleJob(u.id, jobId) !== null;
+    return {
+      allowed: isCustomer || isAdmin || (j.status === "open" ? isBidder || isEligible : isBookingParty),
+      customerId: j.customer_id,
+    };
+  }
 
+  const job = await one<{ customer_id: string; status: string }>(
+    "SELECT customer_id, status::text FROM jobs WHERE id=$1 AND hidden_at IS NULL",
+    [jobId],
+  );
+  if (!job) return { allowed: false, customerId: null };
+  const isCustomer = job.customer_id === u.id;
+  if (isCustomer || isAdmin) return { allowed: true, customerId: job.customer_id };
 
-export async function getJobMessagesAction(jobId: string): Promise<ChatMessageDto[]> {
-  const u = await requireUser().catch(() => null);
+  if (job.status === "open") {
+    const isBidder = (await one("SELECT 1 FROM bids WHERE job_id=$1 AND worker_id=$2", [jobId, u.id])) !== null;
+    if (isBidder) return { allowed: true, customerId: job.customer_id };
+    if (u.is_worker) {
+      const eligible = await getEligibleJob(u, jobId);
+      if (eligible) return { allowed: true, customerId: job.customer_id };
+    }
+    return { allowed: false, customerId: job.customer_id };
+  }
+
+  const isBookingParty =
+    (await one("SELECT 1 FROM bookings WHERE job_id=$1 AND (customer_id=$2 OR worker_id=$2)", [jobId, u.id])) !== null;
+  return { allowed: isBookingParty, customerId: job.customer_id };
+}
+
+export async function getJobMessagesAction(jobId: string, workerId?: string | null): Promise<ChatMessageDto[]> {
+  const u = await getUser();
   if (!u) return [];
 
   const isPg = await isPostgresAvailable();
+  const access = await canAccessJobChat(u, jobId, isPg);
+  if (!access.allowed || !access.customerId) return [];
+
+  const isCustomer = u.id === access.customerId;
+  const isAdmin = u.is_admin && u.account_status === "active";
+  // Enforce strict 1:1 thread isolation: workers ONLY ever see their own thread with the customer,
+  // never competing bidders' negotiations or guest inquiries.
+  const scopedWorkerId = isCustomer || isAdmin ? (workerId?.trim() || null) : u.id;
+
   if (!isPg) {
-    const list = store.getJobMessages(jobId);
+    store.markChatThreadRead(jobId, u.id, scopedWorkerId);
+    const list = store.getJobMessages(jobId, scopedWorkerId);
     return list.map((m) => ({
       ...m,
       created_at: m.created_at.toISOString(),
@@ -273,98 +399,137 @@ export async function getJobMessagesAction(jobId: string): Promise<ChatMessageDt
   }
 
   try {
-    const job = await one<{ customer_id: string }>("SELECT customer_id FROM jobs WHERE id=$1", [jobId]);
-    if (!job) return [];
-
-    // Authorization guard: only customer, bidding/contacting workers, or admins can read job chat
-    const isCustomer = job.customer_id === u.id;
-    const isBidder = (await one("SELECT 1 FROM bids WHERE job_id=$1 AND worker_id=$2", [jobId, u.id])) !== null;
-    if (!isCustomer && !isBidder && !u.is_admin) {
-      return [];
+    if (scopedWorkerId) {
+      await q(
+        `UPDATE listing_inquiries SET read_at = now()
+         WHERE listing_id = $1 AND read_at IS NULL AND (sender_id IS NULL OR sender_id <> $2)
+           AND (thread_worker_id = $3 OR (thread_worker_id IS NULL AND sender_id = $3))`,
+        [jobId, u.id, scopedWorkerId],
+      ).catch(() => undefined);
     }
+    const rows = scopedWorkerId
+      ? await q<{
+          id: string;
+          listing_id: string;
+          sender_id: string | null;
+          message: string;
+          created_at: Date;
+          display_name: string | null;
+        }>(
+          `SELECT i.id, i.listing_id, i.sender_id, i.message, i.created_at, u.display_name
+           FROM listing_inquiries i
+           LEFT JOIN users u ON u.id = i.sender_id
+           WHERE i.listing_id=$1
+             AND (i.thread_worker_id=$2 OR (i.thread_worker_id IS NULL AND i.sender_id=$2))
+           ORDER BY i.created_at ASC`,
+          [jobId, scopedWorkerId],
+        )
+      : await q<{
+          id: string;
+          listing_id: string;
+          sender_id: string | null;
+          message: string;
+          created_at: Date;
+          display_name: string | null;
+        }>(
+          `SELECT i.id, i.listing_id, i.sender_id, i.message, i.created_at, u.display_name
+           FROM listing_inquiries i
+           LEFT JOIN users u ON u.id = i.sender_id
+           WHERE i.listing_id=$1
+           ORDER BY i.created_at ASC`,
+          [jobId],
+        );
 
-    const rows = await q<{
-      id: string;
-      listing_id: string;
-      sender_id: string | null;
-      message: string;
-      created_at: Date;
-      display_name: string | null;
-      is_worker: boolean | null;
-    }>(
-      `SELECT i.id, i.listing_id, i.sender_id, i.message, i.created_at,
-              u.display_name, u.is_worker
-       FROM listing_inquiries i
-       LEFT JOIN users u ON u.id = i.sender_id
-       WHERE i.listing_id=$1
-       ORDER BY i.created_at ASC`,
-      [jobId]
-    );
-
-    if (rows && rows.length > 0) {
-      return rows.map((r) => {
-        const isCust = r.sender_id === job.customer_id;
-        return {
-          id: r.id,
-          job_id: r.listing_id,
-          sender_id: r.sender_id || "guest",
-          sender_role: isCust ? "customer" : "worker",
-          sender_name: r.display_name || (isCust ? "Customer" : "Verified Technician"),
-          message: r.message,
-          created_at: new Date(r.created_at).toISOString(),
-        };
-      });
-    }
-  } catch {
-    // fallback to store
+    return rows.map((r) => {
+      const isCust = r.sender_id === access.customerId;
+      return {
+        id: r.id,
+        job_id: r.listing_id,
+        sender_id: r.sender_id || "guest",
+        sender_role: isCust ? "customer" : "worker",
+        sender_name: r.display_name || (isCust ? "Customer" : "Service Provider"),
+        message: r.message,
+        created_at: new Date(r.created_at).toISOString(),
+      };
+    });
+  } catch (err) {
+    reportError(err, { where: "getJobMessagesAction" });
+    return [];
   }
-
-  const list = store.getJobMessages(jobId);
-  return list.map((m) => ({
-    ...m,
-    created_at: m.created_at.toISOString(),
-  }));
 }
 
 export async function sendJobMessageAction(
   jobId: string,
-  messageText: string
+  messageText: string,
+  workerId?: string | null,
 ): Promise<{ ok?: boolean; error?: string; message?: ChatMessageDto }> {
   try {
     const rawClean = (messageText || "").trim();
     if (!rawClean || rawClean.length < 2) return { error: "Message must be at least 2 characters." };
+    if (rawClean.length > 1500) return { error: "Message is too long (max 1500 characters)." };
 
     const u = await requireActive();
-    // Server-side contact masking: enforces platform trust policy
-    const clean = maskSensitiveContact(rawClean);
+    await rateLimit(`chat:${u.id}`, 60, 3600);
 
     const isPg = await isPostgresAvailable();
-    if (isPg) {
-      const job = await one<{ customer_id: string; title: string }>("SELECT customer_id, title FROM jobs WHERE id=$1", [jobId]);
-      if (job) {
-        await q(
-          `INSERT INTO listing_inquiries (listing_id, sender_id, message) VALUES ($1, $2, $3)`,
-          [jobId, u.id, clean]
-        );
-
-        // Notify counterpart
-        const recipientId = u.id === job.customer_id
-          ? (await one<{ worker_id: string }>("SELECT worker_id FROM bids WHERE job_id=$1 AND status='active' ORDER BY updated_at DESC LIMIT 1", [jobId]))?.worker_id
-          : job.customer_id;
-
-        if (recipientId) {
-          await q(
-            `INSERT INTO notifications (user_id, type, title, body, ref_type, ref_id)
-             VALUES ($1, 'chat_message', 'New message on job', $2, 'job', $3)`,
-            [recipientId, `${u.display_name || "A user"}: "${clean.slice(0, 60)}"`, jobId]
-          );
-        }
-      }
+    const access = await canAccessJobChat(u, jobId, isPg);
+    if (!access.allowed || !access.customerId) {
+      return { error: "You don't have access to chat on this job." };
     }
 
-    const senderRole = u.is_worker ? "worker" : "customer";
-    const senderName = u.display_name || (senderRole === "customer" ? "Customer" : "Verified Technician");
-    const saved = store.sendJobMessage(jobId, u.id, clean, senderRole, senderName);
+    // Server-side contact masking: enforces platform trust policy
+    const clean = maskSensitiveContact(rawClean);
+    const isCustomer = u.id === access.customerId;
+    const senderRole: "customer" | "worker" = isCustomer ? "customer" : "worker";
+    const senderName = u.display_name || (isCustomer ? "Customer" : "Service Provider");
+    // Workers always post to their own 1:1 thread; customers post to the targeted bidder's thread
+    const threadWorkerId = isCustomer ? (workerId?.trim() || null) : u.id;
+
+    if (isPg) {
+      const resolvedThreadWorker =
+        threadWorkerId ||
+        (isCustomer
+          ? (
+              await one<{ worker_id: string }>(
+                "SELECT worker_id FROM bids WHERE job_id=$1 AND status IN ('active','accepted') ORDER BY updated_at DESC LIMIT 1",
+                [jobId],
+              )
+            )?.worker_id || null
+          : u.id);
+
+      const inserted = await one<{ id: string; created_at: Date }>(
+        `INSERT INTO listing_inquiries (listing_id, sender_id, message, inquiry_type, thread_worker_id)
+         VALUES ($1, $2, $3, 'question', $4) RETURNING id, created_at`,
+        [jobId, u.id, clean, resolvedThreadWorker],
+      );
+
+      // Notify only the specific thread counterpart
+      const recipientId = isCustomer ? resolvedThreadWorker : access.customerId;
+
+      if (recipientId && recipientId !== u.id) {
+        await q(
+          `INSERT INTO notifications (user_id, type, title, body, ref_type, ref_id)
+           VALUES ($1, 'chat_message', 'New message on job', $2, 'job', $3)`,
+          [recipientId, `${senderName}: "${clean.slice(0, 60)}"`, jobId],
+        );
+        emitRealtimeEvent({ type: "chat", userId: recipientId, jobId });
+      }
+
+      return {
+        ok: true,
+        message: {
+          id: inserted!.id,
+          job_id: jobId,
+          sender_id: u.id,
+          sender_role: senderRole,
+          sender_name: senderName,
+          message: clean,
+          created_at: new Date(inserted!.created_at).toISOString(),
+        },
+      };
+    }
+
+    const saved = store.sendJobMessage(jobId, u.id, clean, senderRole, senderName, threadWorkerId);
     return {
       ok: true,
       message: {
@@ -373,7 +538,11 @@ export async function sendJobMessageAction(
       },
     };
   } catch (err: any) {
-    return { error: err?.message || "Failed to send message." };
+    if (err instanceof AppError) return { error: err.message };
+    const digest = err?.digest;
+    if (typeof digest === "string" && digest.startsWith("NEXT_")) throw err;
+    reportError(err, { where: "sendJobMessageAction" });
+    return { error: "Failed to send message." };
   }
 }
 export async function cancelJobAction(_: FormState, f: FormData): Promise<FormState> {
@@ -381,6 +550,18 @@ export async function cancelJobAction(_: FormState, f: FormData): Promise<FormSt
     const u = await requireActive();
     await cancelJob(u, str(f, "jobId"));
     redirect("/dashboard");
+  });
+}
+
+export async function updateOpenJobAction(_: FormState, f: FormData): Promise<FormState> {
+  return wrap(async () => {
+    const u = await requireActive();
+    const jobId = str(f, "jobId");
+    await updateOpenJob(u, jobId, f);
+    revalidatePath(`/jobs/${jobId}`);
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+    return { ok: "Request updated." };
   });
 }
 
@@ -489,6 +670,67 @@ export async function removeWorkerPhotoAction(_: FormState, f: FormData): Promis
     revalidatePath("/worker/profile");
   });
 }
+export async function workerAvatarAction(_: FormState, f: FormData): Promise<FormState> {
+  return wrap(async () => {
+    const u = await requireWorker();
+    const file = f.get("avatar") as File | null;
+    if (!file?.size) throw new AppError("Choose a profile photo.");
+    await uploadWorkerAvatar(u, file);
+    revalidatePath("/worker/profile");
+    revalidatePath(`/providers/${u.id}`);
+    return { ok: "Profile photo updated." };
+  });
+}
+export async function removeWorkerAvatarAction(): Promise<FormState> {
+  return wrap(async () => {
+    const u = await requireWorker();
+    await removeWorkerAvatar(u);
+    revalidatePath("/worker/profile");
+    revalidatePath(`/providers/${u.id}`);
+    return { ok: "Profile photo removed." };
+  });
+}
+export async function adminCreditWalletAction(_: FormState, f: FormData): Promise<FormState> {
+  return wrap(async () => {
+    const admin = await requireAdmin();
+    const userId = str(f, "userId").trim();
+    const amountPkr = Number(f.get("amountPkr"));
+    const kindRaw = str(f, "kind").trim();
+    const kind = (["topup", "promo_credit", "admin_adjustment"].includes(kindRaw) ? kindRaw : "promo_credit") as
+      | "topup"
+      | "promo_credit"
+      | "admin_adjustment";
+    const note = str(f, "note").trim() || "Admin credit adjustment";
+    if (!userId) throw new AppError("Provider user ID is required.");
+    const newBal = await creditProviderWallet(admin.id, userId, amountPkr, kind, note);
+    revalidatePath("/admin");
+    revalidatePath("/worker/profile");
+    return { ok: `Wallet credited! New balance: Rs ${newBal.toLocaleString("en-PK")}.` };
+  });
+}
+export async function getUnreadChatCountsAction(jobId: string): Promise<Record<string, number>> {
+  const u = await getUser();
+  if (!u) return {};
+  const isPg = await isPostgresAvailable();
+  if (!isPg) {
+    return store.unreadChatCountsForJob(jobId, u.id);
+  }
+  try {
+    const rows = await q<{ thread_key: string; unread_count: number }>(
+      `SELECT COALESCE(thread_worker_id::text, sender_id::text, 'general') AS thread_key,
+              count(*)::int AS unread_count
+       FROM listing_inquiries
+       WHERE listing_id = $1 AND read_at IS NULL AND (sender_id IS NULL OR sender_id <> $2)
+       GROUP BY 1`,
+      [jobId, u.id],
+    );
+    const out: Record<string, number> = {};
+    for (const r of rows) out[r.thread_key] = r.unread_count;
+    return out;
+  } catch {
+    return {};
+  }
+}
 export async function identityAction(_: FormState, f: FormData): Promise<FormState> {
   return wrap(async () => {
     const u = await requireWorker();
@@ -529,6 +771,24 @@ export async function appealCloseAction(_: FormState, f: FormData): Promise<Form
   return wrap(async () => {
     await closeAppeal(await requireAdmin(), str(f, "id"));
     revalidatePath("/admin");
+    return { ok: "Appeal closed." };
+  });
+}
+export async function reinstateAndCloseAppealAction(_: FormState, f: FormData): Promise<FormState> {
+  return wrap(async () => {
+    const admin = await requireAdmin();
+    const appealId = str(f, "id");
+    const userId = str(f, "userId");
+    const reason = str(f, "reason").trim() || "Reinstated following appeal review.";
+    const modForm = new FormData();
+    modForm.set("action", "reinstate");
+    modForm.set("targetType", "user");
+    modForm.set("targetId", userId);
+    modForm.set("reason", reason.length >= 5 ? reason : "Reinstated following appeal review.");
+    await moderate(admin, modForm);
+    await closeAppeal(admin, appealId);
+    revalidatePath("/admin");
+    return { ok: "User reinstated and appeal closed." };
   });
 }
 export async function identityDecisionAction(_: FormState, f: FormData): Promise<FormState> {

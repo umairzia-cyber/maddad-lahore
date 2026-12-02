@@ -16,6 +16,7 @@ import {
   CategoryOption,
 } from "./types";
 import { saveWorkerAction } from "@/app/actions";
+import { categoryEmoji } from "./Marketplace";
 import { useI18n } from "./I18nContext";
 
 interface WorkerProfileViewProps {
@@ -36,10 +37,20 @@ export function WorkerProfileView({
   onNavigateAuth,
 }: WorkerProfileViewProps) {
   const { locale } = useI18n();
+  const [displayName, setDisplayName] = useState(currentUser?.display_name || "");
   const [bio, setBio] = useState(initialProfile?.bio || "");
   const [experienceYears, setExperienceYears] = useState(initialProfile?.experience_years ?? 5);
-  const [acceptingBids, setAcceptingBids] = useState(initialProfile?.accepting_bids ?? true);
-  const [selectedCats, setSelectedCats] = useState<number[]>(initialProfile?.categories || [1]);
+  const [pauseMode, setPauseMode] = useState<"active" | "24h" | "72h" | "indefinite">(
+    initialProfile
+      ? !initialProfile.accepting_bids
+        ? "indefinite"
+        : initialProfile.paused_until && new Date(initialProfile.paused_until) > new Date()
+        ? "24h"
+        : "active"
+      : "active",
+  );
+  const [hideAvatarPublicly, setHideAvatarPublicly] = useState(initialProfile?.hide_avatar_publicly ?? false);
+  const [selectedCats, setSelectedCats] = useState<number[]>(initialProfile?.categories || [9]);
   const [selectedAreas, setSelectedAreas] = useState<number[]>(
     initialProfile?.areas || (areas.length > 0 ? [areas[0].id, areas[1]?.id || areas[0].id] : [1, 2, 3]),
   );
@@ -65,10 +76,10 @@ export function WorkerProfileView({
             <IconWrench size={24} />
           </div>
           <h2 style={{ fontSize: "1.2rem", fontWeight: 700, margin: "0 0 8px", color: "var(--text-1)" }}>
-            Technician Profile Access
+            Provider Profile Access
           </h2>
           <p style={{ fontSize: "0.88rem", color: "var(--text-2)", lineHeight: 1.5, margin: "0 0 20px" }}>
-            Sign in with a technician profile or demo account to manage your trades, service areas in Lahore, and availability.
+            Sign in to manage the services you offer, your Lahore coverage areas, and your availability.
           </p>
           <button type="button" onClick={onNavigateAuth} className="btn btn-primary" style={{ margin: "0 auto" }}>
             Sign In / Switch Persona
@@ -82,13 +93,14 @@ export function WorkerProfileView({
     e.preventDefault();
     setSaving(true);
     const fd = new FormData();
+    fd.set("displayName", displayName.trim());
     fd.set("bio", bio.trim());
-    fd.set("experience_years", String(experienceYears));
-    if (acceptingBids) {
-      fd.set("accepting_bids", "on");
-    }
-    selectedCats.forEach((c) => fd.append("categories", String(c)));
-    selectedAreas.forEach((a) => fd.append("areas", String(a)));
+    fd.set("experienceYears", String(experienceYears));
+    fd.set("acceptingBids", pauseMode === "indefinite" ? "false" : "on");
+    fd.set("pauseMode", pauseMode);
+    if (hideAvatarPublicly) fd.set("hideAvatarPublicly", "on");
+    selectedCats.forEach((c) => fd.append("categoryIds", String(c)));
+    selectedAreas.forEach((a) => fd.append("areaIds", String(a)));
 
     const res = await saveWorkerAction(null, fd);
     setSaving(false);
@@ -96,7 +108,7 @@ export function WorkerProfileView({
     if (res?.error) {
       showToast(`Error: ${res.error}`);
     } else {
-      showToast("Worker profile and trade preferences saved!");
+      showToast("Provider profile and service areas saved!");
     }
   };
 
@@ -126,10 +138,10 @@ export function WorkerProfileView({
         {/* Title */}
         <div>
           <h1 style={{ fontSize: "1.35rem", fontWeight: 800, margin: 0, color: "var(--text-1)" }}>
-            Technician Profile &amp; Service Zones (کاریگر پروفائل)
+            Service Provider Profile &amp; Zones (سروس پروفائل)
           </h1>
           <p style={{ color: "var(--text-2)", fontSize: "0.85rem", margin: "4px 0 0" }}>
-            Set your trade specialties, experience level, and Lahore neighbourhoods where you accept work.
+            Choose the services you offer, share your experience, and pick the Lahore neighbourhoods you cover.
           </p>
         </div>
 
@@ -150,15 +162,15 @@ export function WorkerProfileView({
             <IconShield size={16} />
             <span>Important Verification Notice (تصدیق سے متعلق اہم وضاحت):</span>
           </div>
-          Maddad does not connect to NADRA or any government database. ID review is an internal document check only. It does not certify skill level, criminal background, or workmanship guarantee. Customers and technicians transact directly.
+          Madadgaar does not connect to NADRA or any government database. ID review is an internal document check only. It does not certify skill level, background, or service guarantee. Clients and independent providers transact directly.
         </div>
 
-        {/* Availability Toggle */}
+        {/* Always-on Availability + Timed Pause Snooze */}
         <div
           style={{
             display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            flexDirection: "column",
+            gap: 10,
             background: "var(--ink-0)",
             padding: "14px 18px",
             borderRadius: "var(--radius-sm)",
@@ -166,33 +178,76 @@ export function WorkerProfileView({
           }}
         >
           <div>
-            <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text-1)" }}>
-              Accepting New Bids (کام کے لیے دستیاب ہیں)
-            </div>
+            <label htmlFor="worker-pause-mode" style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text-1)", display: "block" }}>
+              Request Alerts &amp; Pause Snooze (دستیابی اور الرٹس)
+            </label>
             <div style={{ fontSize: "0.8rem", color: "var(--text-3)", marginTop: 2 }}>
-              Turn off if you are currently busy and do not want to receive new job match alerts.
+              Alerts are ON by default so you never miss nearby Lahore jobs. Snooze anytime when busy.
             </div>
           </div>
-          <label style={{ display: "flex", alignItems: "center", cursor: "pointer", gap: 10 }}>
+          <select
+            id="worker-pause-mode"
+            value={pauseMode}
+            onChange={(e) => setPauseMode(e.target.value as typeof pauseMode)}
+            style={{
+              background: "var(--ink-1)",
+              border: "1px solid var(--graphite-600)",
+              borderRadius: "var(--radius-sm)",
+              padding: "8px 12px",
+              color: "var(--text-1)",
+              fontSize: "0.88rem",
+            }}
+          >
+            <option value="active">Active — Receiving nearby Lahore alerts (Default)</option>
+            <option value="24h">Pause alerts for 24 hours (auto-resumes)</option>
+            <option value="72h">Pause alerts for 3 days (auto-resumes)</option>
+            <option value="indefinite">Pause until I return</option>
+          </select>
+
+          <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", marginTop: 4 }}>
             <input
               type="checkbox"
-              checked={acceptingBids}
-              onChange={(e) => setAcceptingBids(e.target.checked)}
-              style={{
-                width: 22,
-                height: 22,
-                accentColor: "var(--violet-600)",
-                cursor: "pointer",
-              }}
+              checked={hideAvatarPublicly}
+              onChange={(e) => setHideAvatarPublicly(e.target.checked)}
+              style={{ width: 18, height: 18, accentColor: "var(--emerald-700)" }}
             />
-            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: acceptingBids ? "var(--emerald-400)" : "var(--text-3)" }}>
-              {acceptingBids ? "Available" : "Unavailable"}
+            <span style={{ fontSize: "0.83rem", color: "var(--text-2)" }}>
+              Hide my face photo publicly (show Verified badge only — ideal for female providers)
             </span>
           </label>
         </div>
 
-        {/* Bio & Experience */}
+        {/* Display Name, Bio & Experience */}
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div>
+            <label
+              htmlFor="worker-display-name"
+              style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 6 }}
+            >
+              Display Name (ظاہر ہونے والا نام):
+            </label>
+            <input
+              id="worker-display-name"
+              type="text"
+              required
+              minLength={2}
+              maxLength={60}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder={locale === "ur" ? "مثلاً: محمد اکرم" : "e.g. Muhammad Akram"}
+              style={{
+                width: "100%",
+                background: "var(--ink-0)",
+                border: "1px solid var(--graphite-600)",
+                borderRadius: "var(--radius-sm)",
+                padding: "10px 14px",
+                color: "var(--text-1)",
+                fontSize: "0.9rem",
+                outline: "none",
+              }}
+            />
+          </div>
+
           <div>
             <label
               htmlFor="worker-bio"
@@ -207,8 +262,8 @@ export function WorkerProfileView({
               onChange={(e) => setBio(e.target.value)}
               placeholder={
                 locale === "ur"
-                  ? "مثلاً: گلبرگ اور ڈی ایچ اے میں وائرنگ، سرکٹ بریکرز اور یو پی ایس کے ماہر الیکٹریشن..."
-                  : "e.g. Master electrician specializing in distribution boards, inverter wiring, and breaker troubleshooting across Gulberg and DHA."
+                  ? "مثلاً: گلبرگ اور ڈی ایچ اے میں لیڈیز درزی / مہندی آرٹسٹ / او لیول ٹیوٹر / ہوم سروسز کا 5 سالہ تجربہ..."
+                  : "e.g. Experienced ladies tailor / bridal mehndi artist / O-Level tutor / house shifting & home services across Gulberg and DHA."
               }
               style={{
                 width: "100%",
@@ -253,15 +308,14 @@ export function WorkerProfileView({
           </div>
         </div>
 
-        {/* Trade Selection */}
+        {/* Service Categories Selection */}
         <div>
           <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 8 }}>
-            Offered Trades (کام کی اقسام):
+            Services You Offer (پیش کردہ سروسز):
           </label>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
             {categories.map((cat) => {
               const isSelected = selectedCats.includes(cat.id);
-              const isPlumbing = cat.slug.toLowerCase().includes("plumb");
               return (
                 <button
                   key={cat.id}
@@ -271,9 +325,9 @@ export function WorkerProfileView({
                     display: "flex",
                     alignItems: "center",
                     gap: 12,
-                    padding: "12px 16px",
-                    background: isSelected ? "rgba(124, 58, 237, 0.15)" : "var(--ink-0)",
-                    border: isSelected ? "1px solid var(--violet-400)" : "1px solid var(--graphite-700)",
+                    padding: "12px 14px",
+                    background: isSelected ? "var(--emerald-soft)" : "var(--ink-0)",
+                    border: isSelected ? "1px solid var(--emerald-line)" : "1px solid var(--graphite-700)",
                     borderRadius: "var(--radius-sm)",
                     cursor: "pointer",
                     textAlign: "left",
@@ -281,31 +335,34 @@ export function WorkerProfileView({
                 >
                   <div
                     style={{
-                      width: 32,
-                      height: 32,
+                      width: 34,
+                      height: 34,
                       borderRadius: 8,
-                      background: isPlumbing ? "rgba(59, 130, 246, 0.15)" : "rgba(245, 158, 11, 0.15)",
-                      color: isPlumbing ? "#60a5fa" : "var(--amber-300)",
+                      background: "var(--graphite-2)",
+                      border: "1px solid var(--line)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
+                      fontSize: "1.1rem",
+                      flexShrink: 0,
                     }}
+                    aria-hidden="true"
                   >
-                    {isPlumbing ? <IconWrench size={18} /> : <IconZap size={18} />}
+                    {categoryEmoji(cat.slug)}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.9rem", color: isSelected ? "var(--violet-200)" : "var(--text-1)" }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--text-1)" }}>
                       {cat.name}
                     </div>
-                    <div style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>
-                      {isPlumbing ? "پلمبنگ" : "الیکٹریکل"}
+                    <div style={{ fontSize: "0.74rem", color: "var(--text-3)" }}>
+                      {cat.name_ur || cat.slug}
                     </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={isSelected}
                     readOnly
-                    style={{ accentColor: "var(--violet-600)", width: 18, height: 18 }}
+                    style={{ accentColor: "var(--emerald-700)", width: 18, height: 18 }}
                   />
                 </button>
               );

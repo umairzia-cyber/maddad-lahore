@@ -1,5 +1,6 @@
-import { devOtpEnabled, isProd } from "../config";
+import { devOtpEnabled } from "../config";
 import { AppError } from "../state";
+import { log } from "../logger";
 
 export type OtpChannel = "whatsapp" | "sms";
 
@@ -8,11 +9,13 @@ export interface OtpProvider {
   send(phoneE164: string, code: string, channel?: OtpChannel): Promise<{ devCode?: string; channel: OtpChannel }>;
 }
 
+const PROVIDER_TIMEOUT_MS = 5000;
+
 /**
  * Meta WhatsApp Cloud API Provider.
  * Activated when WHATSAPP_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID are configured in environment.
  */
-class WhatsAppCloudProvider implements OtpProvider {
+export class WhatsAppCloudProvider implements OtpProvider {
   readonly name = "whatsapp_cloud";
   constructor(private token: string, private phoneNumberId: string) {}
 
@@ -21,6 +24,7 @@ class WhatsAppCloudProvider implements OtpProvider {
     try {
       const res = await fetch(`https://graph.facebook.com/v19.0/${this.phoneNumberId}/messages`, {
         method: "POST",
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         headers: {
           Authorization: `Bearer ${this.token}`,
           "Content-Type": "application/json",
@@ -45,8 +49,8 @@ class WhatsAppCloudProvider implements OtpProvider {
         }
         throw new AppError("Could not deliver verification code via WhatsApp. Please check your number or try SMS.");
       }
-      return { channel };
-    } catch (err: any) {
+      return { channel: "whatsapp" };
+    } catch (err: unknown) {
       if (err instanceof AppError) throw err;
       console.error("WhatsApp Cloud API exception:", err);
       if (devOtpEnabled()) {
@@ -60,7 +64,7 @@ class WhatsAppCloudProvider implements OtpProvider {
 /**
  * Twilio Provider (Supports both WhatsApp and SMS).
  */
-class TwilioProvider implements OtpProvider {
+export class TwilioProvider implements OtpProvider {
   readonly name = "twilio";
   constructor(
     private sid: string,
@@ -70,8 +74,13 @@ class TwilioProvider implements OtpProvider {
   ) {}
 
   async send(phoneE164: string, code: string, channel: OtpChannel = "whatsapp"): Promise<{ devCode?: string; channel: OtpChannel }> {
-    const isWhatsApp = channel === "whatsapp" && this.fromWhatsApp;
-    const from = isWhatsApp ? `whatsapp:${this.fromWhatsApp}` : (this.fromSms || "+14155238886");
+    const isWhatsApp = channel === "whatsapp" && Boolean(this.fromWhatsApp);
+    if (!isWhatsApp && !this.fromSms) {
+      if (devOtpEnabled()) return { devCode: code, channel };
+      throw new AppError("SMS sender number (TWILIO_PHONE_NUMBER) is not configured.");
+    }
+    const resolvedChannel: OtpChannel = isWhatsApp ? "whatsapp" : "sms";
+    const from = isWhatsApp ? `whatsapp:${this.fromWhatsApp}` : this.fromSms!;
     const to = isWhatsApp ? `whatsapp:${phoneE164}` : phoneE164;
     const body = `Maddadgaar verification code: ${code}. Valid for 5 minutes.`;
 
@@ -79,6 +88,7 @@ class TwilioProvider implements OtpProvider {
       const url = `https://api.twilio.com/2010-04-01/Accounts/${this.sid}/Messages.json`;
       const res = await fetch(url, {
         method: "POST",
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         headers: {
           Authorization: "Basic " + Buffer.from(`${this.sid}:${this.token}`).toString("base64"),
           "Content-Type": "application/x-www-form-urlencoded",
@@ -89,19 +99,56 @@ class TwilioProvider implements OtpProvider {
         const errText = await res.text().catch(() => "");
         console.error("Twilio send failure:", errText);
         if (devOtpEnabled()) {
-          return { devCode: code, channel };
+          return { devCode: code, channel: resolvedChannel };
         }
         throw new AppError("Could not deliver verification SMS. Please check your mobile number.");
       }
-      return { channel };
-    } catch (err: any) {
+      return { channel: resolvedChannel };
+    } catch (err: unknown) {
       if (err instanceof AppError) throw err;
       console.error("Twilio exception:", err);
       if (devOtpEnabled()) {
-        return { devCode: code, channel };
+        return { devCode: code, channel: resolvedChannel };
       }
       throw new AppError("SMS delivery service is currently unreachable. Please try again shortly.");
     }
+  }
+}
+
+/**
+ * Resilient multi-provider chain: tries providers in priority order and falls back
+ * seamlessly (e.g. Meta WhatsApp Cloud -> Twilio SMS) if the primary provider fails or times out.
+ */
+export class FallbackOtpProvider implements OtpProvider {
+  readonly name: string;
+  constructor(private providers: OtpProvider[]) {
+    this.name = providers.map((p) => p.name).join("->");
+  }
+
+  async send(phoneE164: string, code: string, channel: OtpChannel = "whatsapp"): Promise<{ devCode?: string; channel: OtpChannel }> {
+    // If user explicitly requested SMS and Twilio is in the chain, try Twilio first.
+    const ordered =
+      channel === "sms"
+        ? [...this.providers].sort((a, b) => (a.name === "twilio" ? -1 : b.name === "twilio" ? 1 : 0))
+        : this.providers;
+
+    let lastErr: unknown = null;
+    for (let i = 0; i < ordered.length; i++) {
+      const provider = ordered[i];
+      const attemptChannel: OtpChannel = i > 0 && provider.name === "twilio" ? "sms" : channel;
+      try {
+        return await provider.send(phoneE164, code, attemptChannel);
+      } catch (err) {
+        lastErr = err;
+        log.warn("otp_provider_fallback", {
+          failedProvider: provider.name,
+          nextProvider: ordered[i + 1]?.name ?? null,
+        });
+      }
+    }
+    throw lastErr instanceof Error
+      ? lastErr
+      : new AppError("Could not deliver verification code right now. Please try again shortly.");
   }
 }
 
@@ -117,12 +164,20 @@ const devProvider: OtpProvider = {
 
 export function getOtpProvider(): OtpProvider | null {
   const env = process.env;
+  const configured: OtpProvider[] = [];
+
   if (env.WHATSAPP_API_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID) {
-    return new WhatsAppCloudProvider(env.WHATSAPP_API_TOKEN, env.WHATSAPP_PHONE_NUMBER_ID);
+    configured.push(new WhatsAppCloudProvider(env.WHATSAPP_API_TOKEN, env.WHATSAPP_PHONE_NUMBER_ID));
   }
   if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN) {
-    return new TwilioProvider(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, env.TWILIO_WHATSAPP_FROM, env.TWILIO_PHONE_NUMBER);
+    configured.push(
+      new TwilioProvider(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN, env.TWILIO_WHATSAPP_FROM, env.TWILIO_PHONE_NUMBER),
+    );
   }
+
+  if (configured.length > 1) return new FallbackOtpProvider(configured);
+  if (configured.length === 1) return configured[0];
+
   // If we are in local dev and ENABLE_DEV_OTP is explicitly enabled:
   if (devOtpEnabled()) {
     return devProvider;

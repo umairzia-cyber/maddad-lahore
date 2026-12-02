@@ -10,6 +10,7 @@ import { storage } from "./config";
 import { setSetting } from "./settings";
 import { log } from "./logger";
 import { store } from "./store";
+import { refundHireFeeIfCharged } from "./wallet";
 
 const reasonOf = (r: FormDataEntryValue | null): string => {
   const s = String(r ?? "").trim();
@@ -48,7 +49,7 @@ export async function moderate(admin: SessionUser, form: FormData): Promise<void
       if (action === "warn") {
         await notify(targetId, "warning", "Warning from moderators", reason, undefined, c);
       } else if (action === "suspend") {
-        if (!(days >= 1 && days <= 90)) throw new AppError("Suspension must be 1–90 days.");
+        if (!Number.isInteger(days) || !(days >= 1 && days <= 90)) throw new AppError("Suspension must be 1–90 whole days.");
         await q(`UPDATE users SET account_status='suspended', status_reason=$2, suspended_until=now() + ($3 || ' days')::interval, updated_at=now() WHERE id=$1`, [targetId, reason, String(days)], c);
         await q("DELETE FROM sessions WHERE user_id=$1", [targetId], c);
       } else if (action === "ban") {
@@ -66,11 +67,18 @@ export async function moderate(admin: SessionUser, form: FormData): Promise<void
       await q("UPDATE bids SET hidden_at=now() WHERE id=$1", [targetId], c);
     } else if (action === "resolve_complete" || action === "resolve_cancel") {
       // Dispute resolution only records status. It does NOT refund, withhold or move money.
-      const b = await one<{ id: string; job_id: string; status: JobStatus }>("SELECT id, job_id, status FROM bookings WHERE id=$1 FOR UPDATE", [targetId], c);
+      const b = await one<{ id: string; job_id: string; worker_id: string; status: JobStatus }>(
+        "SELECT id, job_id, worker_id, status FROM bookings WHERE id=$1 FOR UPDATE",
+        [targetId],
+        c,
+      );
       if (!b || b.status !== "disputed") throw new AppError("Only disputed bookings can be resolved.");
       const to: JobStatus = action === "resolve_complete" ? "completed" : "cancelled";
       await q(`UPDATE bookings SET status=$2, completed_at = CASE WHEN $2='completed' THEN now() ELSE completed_at END WHERE id=$1`, [b.id, to], c);
       await q("UPDATE jobs SET status=$2, updated_at=now() WHERE id=$1", [b.job_id, to], c);
+      if (to === "cancelled") {
+        await refundHireFeeIfCharged(b.worker_id, b.id, "Dispute resolved as cancelled by moderator", c);
+      }
       await logStatus(c, b.job_id, "disputed", to, admin.id, "admin dispute resolution");
       logged = "resolve_dispute";
     } else if (action !== "dismiss_report") throw new AppError("Unknown action.");
@@ -130,22 +138,7 @@ export async function moderationHistory() {
 
 export async function openAppeals() {
   if (!(await isPostgresAvailable())) {
-    const out: any[] = [];
-    for (const r of store.reports.values()) {
-      if (r.category === "appeal" && r.status === "open") {
-        const u = store.users.get(r.reporter_id);
-        out.push({
-          id: r.id,
-          message: r.details ?? "",
-          created_at: r.created_at,
-          user_id: r.reporter_id,
-          display_name: u?.display_name ?? null,
-          account_status: u?.account_status ?? "active",
-          status_reason: u?.status_reason ?? null,
-        });
-      }
-    }
-    return out;
+    return store.openAppeals();
   }
   return q<{ id: string; message: string; created_at: Date; user_id: string; display_name: string | null; account_status: string; status_reason: string | null }>(
     `SELECT a.id, a.message, a.created_at, a.user_id, u.display_name, u.account_status, u.status_reason
@@ -154,9 +147,7 @@ export async function openAppeals() {
 
 export async function closeAppeal(admin: SessionUser, id: string) {
   if (!(await isPostgresAvailable())) {
-    const r = store.reports.get(id);
-    if (r) { r.status = "dismissed"; r.resolved_by = admin.id; }
-    store.audit(admin.id, "appeal.closed", "appeal", id);
+    store.closeAppeal(admin.id, id);
     return;
   }
   await q("UPDATE appeals SET status='closed' WHERE id=$1", [id]);
@@ -171,8 +162,9 @@ export async function identityQueue() {
       display_name: item.display_name,
       identity_status: "pending_review",
       docs: [
-        { id: "doc-front", document_type: "cnic_front", submitted_at: item.created_at.toISOString(), deleted: false },
-        { id: "doc-back", document_type: "cnic_back", submitted_at: item.created_at.toISOString(), deleted: false },
+        { id: "00000000-0000-4000-8000-000000000001", document_type: "cnic_front", submitted_at: item.created_at.toISOString(), deleted: false },
+        { id: "00000000-0000-4000-8000-000000000002", document_type: "cnic_back", submitted_at: item.created_at.toISOString(), deleted: false },
+        { id: "00000000-0000-4000-8000-000000000003", document_type: "selfie_with_cnic", submitted_at: item.created_at.toISOString(), deleted: false },
       ],
     }));
   }
@@ -197,8 +189,9 @@ export async function readIdentityDocument(admin: SessionUser, docId: string): P
 
 /** Records the manual review outcome. Starts the retention clock for the raw documents. */
 export async function decideIdentity(admin: SessionUser, userId: string, decision: "verified" | "rejected" | "needs_resubmission", reason: string) {
+  const cleanReason = reasonOf(reason);
   if (!(await isPostgresAvailable())) {
-    store.decideIdentity(admin.id, userId, decision, reason);
+    store.decideIdentity(admin.id, userId, decision, cleanReason);
     return;
   }
   const actionMap = { verified: "verify_identity", rejected: "reject_identity", needs_resubmission: "request_resubmission" } as const;
@@ -207,8 +200,8 @@ export async function decideIdentity(admin: SessionUser, userId: string, decisio
     if (!r) throw new AppError("Worker not found.", "not_found");
     await q(`UPDATE identity_documents SET status=$2, reviewed_at=now(), reviewed_by=$3, review_note=$4,
              delete_after = now() + ($5 || ' days')::interval WHERE user_id=$1 AND deleted_at IS NULL AND status='pending'`,
-      [userId, decision === "verified" ? "accepted" : "rejected", admin.id, reason, String(storage.identityRetentionDays)], c);
-    await q(`INSERT INTO moderation_actions (admin_id, target_type, target_id, action, reason) VALUES ($1,'user',$2,$3,$4)`, [admin.id, userId, actionMap[decision], reason], c);
+      [userId, decision === "verified" ? "accepted" : "rejected", admin.id, cleanReason, String(storage.identityRetentionDays)], c);
+    await q(`INSERT INTO moderation_actions (admin_id, target_type, target_id, action, reason) VALUES ($1,'user',$2,$3,$4)`, [admin.id, userId, actionMap[decision], cleanReason], c);
     await audit(admin.id, `identity.${decision}`, "user", userId, {}, c);
     await notify(userId, "identity_update", "Identity review update",
       decision === "verified" ? "Your identity documents were reviewed and your profile shows 'ID reviewed'. This is not a guarantee of skill, safety or background."
@@ -234,12 +227,24 @@ export async function purgeIdentityDocuments(): Promise<number> {
 export async function updateSettings(admin: SessionUser, form: FormData) {
   const policy = String(form.get("identity_policy"));
   if (!["open", "pending_ok", "verified_only"].includes(policy)) throw new AppError("Invalid identity policy.");
-  const nums: [string, number, number][] = [["match_radius_km", 1, 30], ["job_expiry_days", 1, 30], ["min_bids_target", 1, 10], ["expand_after_hours", 1, 72]];
-  await setSetting("identity_policy", policy, admin.id);
-  for (const [k, lo, hi] of nums) {
-    const n = Number(form.get(k));
-    if (!(n >= lo && n <= hi)) throw new AppError(`${k} must be between ${lo} and ${hi}.`);
-    await setSetting(k, String(n), admin.id);
+  const nums: [string, number, number, boolean][] = [
+    ["match_radius_km", 1, 30, true],
+    ["job_expiry_days", 1, 30, true],
+    ["min_bids_target", 1, 10, true],
+    ["expand_after_hours", 1, 72, true],
+    ["expand_urgent_minutes", 5, 240, false],
+    ["commission_rate_bps", 0, 2500, false],
+  ];
+  const parsed: [string, string][] = [["identity_policy", policy]];
+  for (const [k, lo, hi, required] of nums) {
+    const raw = form.get(k);
+    if ((raw === null || raw === "") && !required) continue;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || !(n >= lo && n <= hi)) throw new AppError(`${k} must be a whole number between ${lo} and ${hi}.`);
+    parsed.push([k, String(n)]);
+  }
+  for (const [k, val] of parsed) {
+    await setSetting(k, val, admin.id);
   }
   await audit(admin.id, "settings.updated", "settings", "app", { policy });
 }

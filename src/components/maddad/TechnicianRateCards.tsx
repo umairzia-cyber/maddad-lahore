@@ -122,16 +122,23 @@ export function TechnicianRateCards({
   };
 
   const categoriesTab = [
-    { slug: "all", nameEn: "All Services", nameUr: "تمام سروسز", icon: "🌐" },
-    { slug: "electrical", nameEn: "Electrical & Wiring", nameUr: "الیکٹریکل و وائرنگ", icon: "⚡" },
-    { slug: "plumbing", nameEn: "Plumbing & Sanitary", nameUr: "پلمبنگ و سینیٹری", icon: "🚿" },
-    { slug: "appliances", nameEn: "AC & Appliances", nameUr: "اے سی و ہوم اپلائنسز", icon: "❄️" },
+    { slug: "all", nameEn: "All Categories", nameUr: "تمام کیٹیگریز", icon: "🌐" },
     { slug: "beauty-salon", nameEn: "Home Salon & Mehndi", nameUr: "ہوم سیلون و مہندی", icon: "💄" },
-    { slug: "home-care", nameEn: "Maids & Deep Cleaning", nameUr: "صفائی و گھریلو ملازمہ", icon: "🧹" },
-    { slug: "home-repairs", nameEn: "Home Repairs & Handyman", nameUr: "گھریلو مرمت و ہینڈی مین", icon: "🛠️" },
-    { slug: "carpentry", nameEn: "Carpentry & Woodwork", nameUr: "کارپینٹری و فرنیچر مرمت", icon: "🪚" },
+    { slug: "home-care", nameEn: "Maids & Cleaning", nameUr: "ملازمہ و صفائی", icon: "🧹" },
+    { slug: "tailoring", nameEn: "Tailoring (Darzi)", nameUr: "درزی و سلائی", icon: "🪡" },
+    { slug: "education", nameEn: "Tutoring & Tuition", nameUr: "ٹیوشن و تعلیم", icon: "📚" },
+    { slug: "moving-delivery", nameEn: "Moving & Shifting", nameUr: "شفٹنگ و لوڈر", icon: "🚚" },
+    { slug: "events-catering", nameEn: "Events & Catering", nameUr: "ایونٹس و کیٹرنگ", icon: "🎉" },
+    { slug: "appliances", nameEn: "AC & Appliances", nameUr: "اے سی و اپلائنسز", icon: "❄️" },
+    { slug: "plumbing", nameEn: "Plumbing", nameUr: "پلمبنگ", icon: "🚿" },
+    { slug: "electrical", nameEn: "Electrical", nameUr: "الیکٹریکل", icon: "⚡" },
+    { slug: "carpentry", nameEn: "Carpentry & Furniture", nameUr: "کارپینٹری و فرنیچر", icon: "🪚" },
     { slug: "painting", nameEn: "Painting & Renovation", nameUr: "پینٹنگ و تزئین", icon: "🎨" },
-    { slug: "jobs-work", nameEn: "Skilled Gigs & Jobs", nameUr: "ہنر مند کام و جابز", icon: "👔" },
+    { slug: "home-repairs", nameEn: "Home Repairs", nameUr: "گھریلو مرمت", icon: "🛠️" },
+    { slug: "auto-mechanics", nameEn: "Car & Bike Services", nameUr: "کار و بائیک سروس", icon: "🚗" },
+    { slug: "digital-tech", nameEn: "IT & Digital Help", nameUr: "کمپیوٹر و آئی ٹی", icon: "💻" },
+    { slug: "jobs-work", nameEn: "Local Jobs & Gigs", nameUr: "مقامی ملازمتیں و گگز", icon: "💼" },
+    { slug: "other-services", nameEn: "General Help & Other", nameUr: "دیگر سروسز", icon: "✨" },
   ];
 
   const filteredProviders = useMemo(() => {
@@ -179,16 +186,16 @@ export function TechnicianRateCards({
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
             <span style={{ fontSize: "1.3rem" }}>📋</span>
             <span style={{ fontSize: "0.8rem", textTransform: "uppercase", fontWeight: 800, color: "var(--emerald-400)", letterSpacing: "0.08em" }}>
-              {locale === "ur" ? "تصدیق شدہ کاریگر و ریٹ کارڈز" : "Verified Providers & Standard Rate Cards"}
+              {locale === "ur" ? "مقامی سروس فراہم کنندگان اور فکس ریٹس" : "Local Providers & Standard Rate Cards"}
             </span>
           </div>
-          <h2 style={{ margin: "0 0 6px", fontSize: "1.35rem", fontWeight: 800, color: "#FFFFFF" }}>
-            {locale === "ur" ? "لاہور میں براہ راست کاریگر ہائر کریں" : "Direct Hire from Local Lahore Providers"}
+          <h2 style={{ margin: "0 0 6px", fontSize: "1.35rem", fontWeight: 800, color: "var(--text)" }}>
+            {locale === "ur" ? "لاہور میں براہ راست سروس ہائر کریں" : "Direct Hire from Local Lahore Providers"}
           </h2>
           <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-2)" }}>
             {locale === "ur"
-              ? "مقررہ فکس ریٹس دیکھیں۔ اشتہار کے بغیر براہ راست واٹس ایپ یا پرائیویٹ چیٹ پر بات کریں۔"
-              : "Compare fixed rate-cards with no surprises. Contact directly via WhatsApp or chat anonymously before hiring."}
+              ? "مقررہ فکس ریٹس دیکھیں۔ براہ راست واٹس ایپ یا پرائیویٹ چیٹ پر بات کریں۔"
+              : "Compare clear rate cards with no surprises. Contact directly via WhatsApp or chat privately before hiring."}
           </p>
         </div>
 
@@ -198,7 +205,7 @@ export function TechnicianRateCards({
           className="btn btn-primary"
           style={{ fontWeight: 800 }}
         >
-          <span>{locale === "ur" ? "+ اپنا مسئلہ پوسٹ کریں (بولیاں لیں)" : "+ Post Custom Request (Get Bids)"}</span>
+          <span>{locale === "ur" ? "+ اپنی ضرورت پوسٹ کریں (ریٹس لیں)" : "+ Post Custom Request (Get Quotes)"}</span>
           <IconArrowRight size={15} />
         </button>
       </div>
@@ -356,8 +363,8 @@ export function TechnicianRateCards({
               type="search"
               placeholder={
                 locale === "ur"
-                  ? "کاریگر کا نام، سروس یا کام تلاش کریں (مثلاً پنکھا، گیزر، مہندی)..."
-                  : "Search service (e.g. AC wash, fan install, mehndi, deep clean)..."
+                  ? "نام یا سروس تلاش کریں (مثلاً مہندی، درزی، ٹیوشن، شفٹنگ، صفائی، اے سی)..."
+                  : "Search anything (e.g. mehndi, darzi, tutor, shifting, cleaning, AC)..."
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -434,16 +441,16 @@ export function TechnicianRateCards({
             border: "1px dashed var(--line-strong)",
           }}
         >
-          <div style={{ fontSize: "2.4rem", marginBottom: 10 }}>👨‍🔧</div>
-          <h3 style={{ margin: "0 0 8px", fontSize: "1.15rem", fontWeight: 700, color: "#FFFFFF" }}>
+          <div style={{ fontSize: "2.4rem", marginBottom: 10 }}>📋</div>
+          <h3 style={{ margin: "0 0 8px", fontSize: "1.15rem", fontWeight: 700, color: "var(--text)" }}>
             {locale === "ur"
-              ? "اس علاقے میں ابھی تک کسی کاریگر نے اپنا ریٹ کارڈ پوسٹ نہیں کیا"
-              : "No technicians have posted their rate card in this area as of yet"}
+              ? "اس علاقے میں ابھی تک کسی نے اپنا ریٹ کارڈ پوسٹ نہیں کیا"
+              : "No providers have posted a rate card in this area yet"}
           </h3>
           <p style={{ color: "var(--text-3)", fontSize: "0.88rem", margin: "0 auto 18px", maxWidth: 460, lineHeight: 1.5 }}>
             {locale === "ur"
-              ? "آپ اپنی ضرورت کے مطابق مفت درخواست پوسٹ کریں تاکہ قریبی تصدیق شدہ کاریگر آپ کو لائیو ریٹس اور آمد کا وقت بھیج سکیں۔"
-              : "Post a request instead — verified technicians in your area will receive instant alerts and send competitive labour quotes."}
+              ? "اپنی ضرورت مفت پوسٹ کریں تاکہ قریبی سروس فراہم کنندگان آپ کو اپنے ریٹس اور وقت بھیج سکیں۔"
+              : "Post your request for free instead — nearby local providers in Lahore will receive alerts and send you private quotes."}
           </p>
           <button
             type="button"
@@ -452,7 +459,7 @@ export function TechnicianRateCards({
             style={{ fontWeight: 700, padding: "10px 20px", display: "inline-flex", alignItems: "center", gap: 8 }}
           >
             <IconZap size={16} />
-            <span>{locale === "ur" ? "مسئلہ پوسٹ کریں اور بولیاں حاصل کریں" : "Post a Request & Get Bids"}</span>
+            <span>{locale === "ur" ? "درخواست پوسٹ کریں اور ریٹس حاصل کریں" : "Post a Request & Get Quotes"}</span>
           </button>
         </div>
       ) : (
@@ -495,7 +502,7 @@ export function TechnicianRateCards({
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                     <div>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 3 }}>
-                        <span style={{ fontSize: "1.12rem", fontWeight: 800, color: "#FFFFFF" }}>
+                        <span style={{ fontSize: "1.12rem", fontWeight: 800, color: "var(--text)" }}>
                           {locale === "ur" ? provider.nameUr : provider.name}
                         </span>
                         {provider.isVerified && (

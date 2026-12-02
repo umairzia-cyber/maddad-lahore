@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AppError } from "./state";
+import { normalizeUnicodeDigits } from "./phone";
 
 const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
 const text = (min: number, max: number, label: string) =>
@@ -13,8 +14,26 @@ const optionalInt = z
   .transform((v) => (v === "" || v == null ? null : Number(v)))
   .pipe(z.number().int("Enter whole rupees.").positive().max(10_000_000).nullable());
 
-/** Digit run of 7+ (allowing separators) looks like a phone number; keep these out of public text. */
-export const looksLikePhone = (s: string) => /(\+?\d[\s\-().]?){7,}/.test(s);
+/**
+ * Detects Pakistani mobile numbers (with arbitrary separators or Urdu digits) and
+ * long 7+ contiguous/hyphenated phone-like runs while avoiding false positives on
+ * separate year + budget numbers (e.g. "2024 1500").
+ */
+export const looksLikePhone = (raw: string): boolean => {
+  const s = normalizeUnicodeDigits(raw);
+  // 1. Pakistani mobile / landline patterns (with spaces, dashes, dots, slashes, parens)
+  if (/(?:\(?\+?92[\s\-./()]{0,3}|\(?0[\s\-./()]{0,3})3(?:[\s\-./()]{0,3}\d){9}/.test(s)) return true;
+  if (/(?:\(?\+?92[\s\-./()]{0,3}|\(?0[\s\-./()]{0,3})42(?:[\s\-./()]{0,3}\d){7,8}/.test(s)) return true;
+  // 2. Contiguous 7+ digits (e.g. 03001234567 or 1234567)
+  if (/\d{7,}/.test(s)) return true;
+  // 3. Explicit phone-separator grouped runs of 7+ digits (dash/dot/slash/parens, or 3+ space-separated groups like "0300 123 4567")
+  if (/\d[\d\-./()]{6,}\d/.test(s) && s.replace(/\D/g, "").length >= 7) return true;
+  if (/(?:\+?\d{1,4}[\s\-./()]{1,3}){2,}\d{1,7}/.test(s)) {
+    const matches = s.match(/(?:\+?\d{1,4}[\s\-./()]{1,3}){2,}\d{1,7}/g) || [];
+    if (matches.some((m) => m.replace(/\D/g, "").length >= 7)) return true;
+  }
+  return false;
+};
 const publicText = (min: number, max: number, label: string) =>
   text(min, max, label).refine((v) => !looksLikePhone(v), {
     message: `${label}: please don't include phone numbers here. Contact details are shared only with the worker you choose.`,
@@ -28,7 +47,7 @@ export const jobSchema = z
     categoryId: z.coerce.number().int().positive("Choose a category."),
     areaId: z.coerce.number().int().positive("Choose your area."),
     title: publicText(5, 120, "Title"),
-    description: publicText(15, 2500, "Description"),
+    description: publicText(20, 2000, "Description"),
     listingType: z.enum(["item_sale", "service_request", "service_offer", "job_opportunity"]).optional().default("service_request"),
     pricingModel: z.enum(["fixed", "negotiable", "budget_range", "quote_requested", "contact_for_price"]).optional().default("budget_range"),
     price: optionalInt,
@@ -56,6 +75,19 @@ export const jobSchema = z
     }
   });
 
+export const editJobSchema = z
+  .object({
+    title: publicText(5, 120, "Title"),
+    description: publicText(20, 2000, "Description"),
+    budgetMin: optionalInt,
+    budgetMax: optionalInt,
+  })
+  .superRefine((v, ctx) => {
+    if (v.budgetMin && v.budgetMax && v.budgetMax < v.budgetMin) {
+      ctx.addIssue({ code: "custom", path: ["budgetMax"], message: "Maximum budget must be at least the minimum." });
+    }
+  });
+
 export const bidSchema = z.object({
   amount: z.coerce.number({ invalid_type_error: "Enter your price in whole rupees." }).int("Enter whole rupees.").min(100, "Minimum bid is Rs 100.").max(10_000_000),
   timingText: text(3, 120, "Arrival / completion window"),
@@ -71,18 +103,25 @@ export const reviewSchema = z.object({
 
 export const reportSchema = z.object({
   targetType: z.enum(["user", "job", "bid", "review", "booking"]),
-  targetId: z.string().uuid(),
+  targetId: z.string().trim().min(3, "Invalid target.").max(80, "Invalid target."),
   category: z.enum(["spam","no_show","harassment","suspected_fraud","unsafe_conduct","misleading_price","inappropriate_content","other"]),
   details: z.string().transform(clean).pipe(z.string().max(1500)).optional().default(""),
 });
 
 export const workerProfileSchema = z.object({
   displayName: text(2, 60, "Display name"),
-  bio: text(20, 800, "About you"),
+  bio: z
+    .string()
+    .optional()
+    .default("")
+    .transform((s) => clean(s ?? ""))
+    .pipe(z.string().max(800, "About you must be at most 800 characters.")),
   experienceYears: z.coerce.number().int().min(0).max(60),
   categoryIds: z.array(z.coerce.number().int().positive()).min(1, "Choose at least one service."),
   areaIds: z.array(z.coerce.number().int().positive()).min(1, "Choose at least one service area."),
-  acceptingBids: z.coerce.boolean().default(false),
+  acceptingBids: z.coerce.boolean().default(true),
+  pauseMode: z.enum(["active", "24h", "72h", "indefinite"]).optional(),
+  hideAvatarPublicly: z.coerce.boolean().optional().default(false),
 });
 
 /** Convert a zod failure to a single friendly AppError. */

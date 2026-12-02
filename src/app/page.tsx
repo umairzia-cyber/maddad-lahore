@@ -1,33 +1,34 @@
 import type { Metadata } from "next";
 import { browsePublicJobs, browseJobsForWorker, listCustomerJobs, categoriesAndAreas } from "@/lib/jobs";
 import { getUser } from "@/lib/auth";
-import { myBookings } from "@/lib/bookings";
+import { myBookings, codeForCustomer } from "@/lib/bookings";
 import { myBids } from "@/lib/bids";
 import { isPostgresAvailable, q } from "@/lib/db";
 import { store } from "@/lib/store";
-import { DEMO_ACCOUNTS, demoAccountsEnabled } from "@/lib/config";
+import { DEMO_ACCOUNTS, demoAccountsEnabled, photoUploadEnabled } from "@/lib/config";
 import UnifiedMaddadApp from "@/components/UnifiedMaddadApp";
 
 export const metadata: Metadata = {
-  title: "Maddadgaar Lahore – Verified Local Services & Skilled Home Repairs",
+  title: "Madadgaar Lahore – Local Services, Gigs & Everyday Help Across Lahore",
   description:
-    "Lahore's trusted marketplace for independent technicians. Compare transparent quotes for plumbing, electrical, solar, AC repair, carpentry, appliances, painting, and handyman services across Lahore.",
+    "Lahore's open local marketplace for everything — home salon & mehndi, maids & cleaning, darzi/tailoring, home tuition, shifting & loaders, events, repairs, and local gigs. Free to post.",
   keywords: [
-    "Lahore services",
-    "electrician in Lahore",
-    "plumber Lahore",
-    "AC repair Lahore",
-    "solar installer Lahore",
-    "handyman Lahore",
-    "home maintenance Lahore",
-    "Maddadgaar",
+    "Lahore local services",
+    "home salon mehndi Lahore",
+    "maids cleaning Lahore",
+    "darzi tailor Lahore",
+    "home tutor Lahore",
+    "house shifting Lahore",
+    "local gigs Lahore",
+    "AC repair electrician plumber Lahore",
+    "Madadgaar",
   ],
   openGraph: {
-    title: "Maddadgaar Lahore – Post a Job, Compare Quotes, Hire Direct",
+    title: "Madadgaar Lahore – Post Any Request, Compare Local Quotes, Hire Direct",
     description:
-      "Connect directly with independent, verified technicians across Lahore with privacy-first contact protection.",
+      "Find or offer any local service across 20+ Lahore neighbourhoods with privacy-first address protection and free posting.",
     url: "https://maddadgaar.vercel.app/",
-    siteName: "Maddadgaar Lahore",
+    siteName: "Madadgaar Lahore",
     locale: "en_PK",
     type: "website",
   },
@@ -61,7 +62,10 @@ export default async function Home({ searchParams }: { searchParams?: { view?: s
       user.is_worker ? browseJobsForWorker(user) : Promise.resolve([]),
     ]);
     customerJobs = cJobs;
-    bookings = bks;
+    bookings = bks.map((b) => ({
+      ...b,
+      completion_code: codeForCustomer(b, user),
+    }));
     workerBids = wBids;
     workerJobs = wJobs;
 
@@ -80,7 +84,7 @@ export default async function Home({ searchParams }: { searchParams?: { view?: s
           };
         }
       }
-      if (user.is_admin) {
+      if (user.is_admin && user.account_status === "active") {
         reports = Array.from(store.reports.values()).filter((r) => r.status === "open");
         auditLogs = store.auditLogs;
       }
@@ -104,12 +108,12 @@ export default async function Home({ searchParams }: { searchParams?: { view?: s
           };
         }
       }
-      if (user.is_admin) {
+      if (user.is_admin && user.account_status === "active") {
         reports = await q(
-          `SELECT id, target_type, target_id, reason, details, status, created_at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 50`,
+          `SELECT id, target_type, target_id, category, details, status, created_at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 50`,
         );
         auditLogs = await q(
-          `SELECT id, actor_id, action, target_type, target_id, created_at FROM audit_log ORDER BY created_at DESC LIMIT 50`,
+          `SELECT id, actor_id, action, target_type, target_id, created_at FROM audit_logs ORDER BY created_at DESC LIMIT 50`,
         );
       }
     }
@@ -129,8 +133,9 @@ export default async function Home({ searchParams }: { searchParams?: { view?: s
       initialAuditLogs={auditLogs}
       initialWorkerProfile={workerProfile}
       demoAccounts={demoAccountsEnabled() ? DEMO_ACCOUNTS.map((d) => ({ ...d })) : null}
-      areas={areas.map((a) => ({ id: a.id, name: a.name }))}
+      areas={areas}
       categories={categories}
+      photoUploadsEnabled={photoUploadEnabled()}
     />
   );
 }

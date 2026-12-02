@@ -60,6 +60,9 @@ export async function isPostgresAvailable(): Promise<boolean> {
       g.__pgAvailable = false;
       g.__pgChecked = true;
       g.__pgLastChecked = Date.now();
+      if (process.env.NODE_ENV === "production" && process.env.REQUIRE_POSTGRES === "true") {
+        throw new Error("Database temporarily unavailable (REQUIRE_POSTGRES=true).");
+      }
       return false;
     } finally {
       availabilityPromise = null;
@@ -91,18 +94,28 @@ export async function ensureReferenceData(): Promise<void> {
     );
     if (!cityRow) return;
 
+    await q(`UPDATE service_categories sc
+      SET slug = sc.slug || '-legacy-' || sc.id::text
+      FROM (VALUES
+        (1, 'plumbing'),(2, 'electrical'),(3, 'home-repairs'),(4, 'appliances'),(5, 'carpentry'),
+        (6, 'painting'),(7, 'education'),(8, 'jobs-work'),(9, 'beauty-salon'),(10, 'home-care')
+      ) AS canon(id, slug)
+      WHERE sc.slug = canon.slug AND sc.id <> canon.id`);
+
     await q(`INSERT INTO service_categories (id, slug, name, name_ur, sort_order) VALUES 
       (1, 'plumbing','Plumbing','پلمبنگ',1),
       (2, 'electrical','Electrical','الیکٹریکل',2),
       (3, 'home-repairs','Home Repairs & Maintenance','گھریلو مرمت و سروسز',3),
-      (4, 'electronics','Electronics & Appliances','الیکٹرانکس اور ہوم اپلائنسز',4),
-      (5, 'furniture','Furniture & Household','فرنیچر اور گھریلو سامان',5),
-      (6, 'vehicles','Vehicles & Transport','گاڑیاں اور ٹرانسپورٹ',6),
-      (7, 'education','Tutoring & Education','ٹیوشن اور تعلیم',7),
-      (8, 'jobs-work','Jobs & Skilled Work','مقامی ملازمتیں اور ہنر مند کام',8),
+      (4, 'appliances','AC & Appliance Repair','اے سی اور گھریلو اپلائنسز مرمت',4),
+      (5, 'carpentry','Carpentry & Woodwork','کارپینٹری اور لکڑی کا کام',5),
+      (6, 'painting','Painting & Renovation','پینٹنگ اور تزئین و آرائش',6),
+      (7, 'education','Tutoring & Lessons','ٹیوشن اور تعلیم',7),
+      (8, 'jobs-work','Skilled Jobs & Gigs','مقامی ملازمتیں اور ہنر مند کام',8),
       (9, 'beauty-salon','Home Salon & Beauty','بیوٹی پارلر و ہوم سیلون',9),
       (10, 'home-care','Maids & Home Care','ملازمہ و گھریلو صفائی',10)
-      ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, name_ur=EXCLUDED.name_ur, sort_order=EXCLUDED.sort_order, active=true`);
+      ON CONFLICT (id) DO UPDATE SET slug=EXCLUDED.slug, name=EXCLUDED.name, name_ur=EXCLUDED.name_ur, sort_order=EXCLUDED.sort_order, active=true`);
+
+    await q(`SELECT setval(pg_get_serial_sequence('service_categories', 'id'), COALESCE((SELECT MAX(id) FROM service_categories), 1), true)`);
 
     let areaId = 1;
     for (const [name, ur, lat, lng] of LAHORE_AREAS) {
@@ -112,6 +125,8 @@ export async function ensureReferenceData(): Promise<void> {
         [areaId++, cityRow.id, name, ur, lat, lng]
       );
     }
+
+    await q(`SELECT setval(pg_get_serial_sequence('service_areas', 'id'), COALESCE((SELECT MAX(id) FROM service_areas), 1), true)`);
 
     // Ensure generalized marketplace columns & inquiries table exist
     await q(`DO $$ BEGIN
@@ -143,9 +158,68 @@ export async function ensureReferenceData(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
 
-    // Ensure backwards compatibility for sender_phone and nullable sender_id
+    // Ensure backwards compatibility for sender_phone, nullable sender_id, and 1:1 thread_worker_id
     await q(`ALTER TABLE listing_inquiries ADD COLUMN IF NOT EXISTS sender_phone TEXT`);
     await q(`ALTER TABLE listing_inquiries ALTER COLUMN sender_id DROP NOT NULL`);
+    await q(`ALTER TABLE listing_inquiries ADD COLUMN IF NOT EXISTS thread_worker_id UUID REFERENCES users(id)`);
+    await q(`ALTER TABLE listing_inquiries ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ`);
+    await q(`CREATE INDEX IF NOT EXISTS idx_listing_inquiries_thread ON listing_inquiries (listing_id, thread_worker_id, created_at ASC)`);
+
+    // 0004 scale & UX upgrades (idempotent)
+    await q(`CREATE INDEX IF NOT EXISTS worker_categories_category_idx ON worker_categories (category_id, user_id)`);
+    await q(`CREATE INDEX IF NOT EXISTS notifications_user_unread_idx ON notifications (user_id, created_at DESC) WHERE read_at IS NULL`);
+    await q(`CREATE INDEX IF NOT EXISTS bookings_status_selected_idx ON bookings (status, selected_at DESC)`);
+    await q(`CREATE INDEX IF NOT EXISTS jobs_search_gin_idx ON jobs USING GIN (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'')))`);
+    await q(`ALTER TABLE service_categories ADD COLUMN IF NOT EXISTS typical_min_pkr INTEGER, ADD COLUMN IF NOT EXISTS typical_max_pkr INTEGER`);
+    await q(`UPDATE service_categories sc SET typical_min_pkr = v.min_pkr, typical_max_pkr = v.max_pkr
+      FROM (VALUES
+        (1,1200,4500),(2,1000,4000),(3,1500,5000),(4,1500,6000),(5,1800,6500),
+        (6,3000,18000),(7,5000,20000),(8,2000,10000),(9,1500,6000),(10,1500,5000)
+      ) AS v(id, min_pkr, max_pkr)
+      WHERE sc.id = v.id AND (sc.typical_min_pkr IS NULL OR sc.typical_max_pkr IS NULL)`);
+    await q(`ALTER TABLE cities ADD COLUMN IF NOT EXISTS min_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS max_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS min_lng DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS max_lng DOUBLE PRECISION`);
+    await q(`UPDATE cities SET min_lat = 31.2, max_lat = 31.75, min_lng = 74.1, max_lng = 74.65 WHERE slug='lahore' AND min_lat IS NULL`);
+
+    // 0006 Marketplace v2 upgrades (idempotent)
+    await q(`ALTER TABLE worker_profiles
+      ADD COLUMN IF NOT EXISTS paused_until TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS avatar_storage_key TEXT,
+      ADD COLUMN IF NOT EXISTS avatar_mime_type TEXT,
+      ADD COLUMN IF NOT EXISTS hide_avatar_publicly BOOLEAN NOT NULL DEFAULT false`);
+    await q(`ALTER TABLE worker_profiles ALTER COLUMN accepting_bids SET DEFAULT true`);
+    await q(`ALTER TABLE jobs ALTER COLUMN match_radius_km SET DEFAULT 6`);
+    await q(`INSERT INTO app_settings (key, value) VALUES
+      ('commission_rate_bps', '0'),
+      ('expand_urgent_minutes', '20')
+      ON CONFLICT (key) DO NOTHING`);
+    await q(`CREATE TABLE IF NOT EXISTS provider_wallets (
+      user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      balance_pkr INTEGER NOT NULL DEFAULT 0 CHECK (balance_pkr >= 0),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    await q(`CREATE TABLE IF NOT EXISTS wallet_transactions (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount_pkr INTEGER NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('topup','hire_fee','hire_refund','promo_credit','admin_adjustment')),
+      booking_id UUID REFERENCES bookings(id) ON DELETE SET NULL,
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    await q(`CREATE INDEX IF NOT EXISTS wallet_transactions_user_idx ON wallet_transactions (user_id, created_at DESC)`);
+
+    // 0007 Mobile push notification tokens (idempotent)
+    await q(`CREATE TABLE IF NOT EXISTS device_push_tokens (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expo_push_token TEXT NOT NULL UNIQUE,
+      platform TEXT NOT NULL CHECK (platform IN ('android', 'ios')),
+      device_name TEXT,
+      active BOOLEAN NOT NULL DEFAULT true,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+    await q(`CREATE INDEX IF NOT EXISTS device_push_tokens_user_active_idx ON device_push_tokens (user_id, last_seen_at DESC) WHERE active = true`);
 
     g.__referenceDataDone = true;
   } catch (err) {

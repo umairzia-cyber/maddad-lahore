@@ -5,7 +5,7 @@ import * as React from "react";
 import { one, q, tx, isPostgresAvailable } from "./db";
 
 const reactCache = typeof (React as any).cache === "function" ? (React as any).cache : <T extends (...args: any[]) => any>(fn: T): T => fn;
-import { adminPhones, isProd, sessionSecret } from "./config";
+import { getAdminPhones, DEMO_ACCOUNTS, demoAccountsEnabled, isProductionEnv, sessionSecret } from "./config";
 import { getOtpProvider, OtpChannel } from "./otp/provider";
 import { rateLimit } from "./ratelimit";
 import { normalizePkPhone } from "./phone";
@@ -47,7 +47,7 @@ export async function requestOtp(rawPhone: string, channel: OtpChannel = "whatsa
   const provider = getOtpProvider();
   if (!provider) {
     throw new AppError(
-      isProd
+      isProductionEnv()
         ? "Sign-in is not available yet: no verification provider is configured for this deployment."
         : "No OTP provider is enabled. Set ENABLE_DEV_OTP=true for local development.",
     );
@@ -71,31 +71,56 @@ export async function requestOtp(rawPhone: string, channel: OtpChannel = "whatsa
   return { phone, devCode: res.devCode, channel: res.channel };
 }
 
-export async function verifyOtp(rawPhone: string, code: string): Promise<void> {
+export async function verifyOtpWithToken(
+  rawPhone: string,
+  code: string,
+  opts: { setCookie?: boolean } = { setCookie: true },
+): Promise<{ user: SessionUser; token: string }> {
   const phone = normalizePkPhone(rawPhone);
   if (!phone || !/^\d{6}$/.test(code)) throw new AppError("Enter the 6-digit code.");
   await rateLimit(`otp_verify_phone:${phone}`, 8, 600);
   await rateLimit(`otp_verify_ip:${clientIp()}`, 30, 600);
 
+  const prod = isProductionEnv();
+  const admins = getAdminPhones();
+
   if (!(await isPostgresAvailable())) {
     const userId = store.consumeOtp(phone, code, (raw) => hmac(raw));
-    if (adminPhones.includes(phone)) {
-      const u = store.getUserById(userId);
-      if (u) {
-        u.is_admin = true;
-        store.users.set(userId, u);
-      }
+    const u = store.getUserById(userId);
+    if (!u) throw new AppError("Account could not be loaded.");
+    if (admins.includes(phone)) {
+      u.is_admin = true;
+      store.users.set(userId, u);
     }
     const token = randomBytes(32).toString("hex");
     store.saveSession(userId, sha256(token), SESSION_DAYS);
-    cookies().set(COOKIE, token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_DAYS * 86400,
-    });
-    return;
+    if (opts.setCookie !== false) {
+      try {
+        cookies().set(COOKIE, token, {
+          httpOnly: true,
+          secure: prod,
+          sameSite: "lax",
+          path: "/",
+          maxAge: SESSION_DAYS * 86400,
+        });
+      } catch {
+        // Safe when called outside a cookie-writable context
+      }
+    }
+    return {
+      token,
+      user: {
+        id: u.id,
+        phone: u.phone,
+        display_name: u.display_name,
+        is_customer: u.is_customer,
+        is_worker: u.is_worker,
+        is_admin: u.is_admin,
+        account_status: u.account_status,
+        status_reason: u.status_reason,
+        suspended_until: u.suspended_until,
+      },
+    };
   }
 
   const row = await one<{ id: string; code_hash: string; attempts: number }>(
@@ -124,7 +149,7 @@ export async function verifyOtp(rawPhone: string, code: string): Promise<void> {
     } else {
       await q("UPDATE users SET phone_verified_at = COALESCE(phone_verified_at, now()), updated_at=now() WHERE id=$1", [u.id], c);
     }
-    if (adminPhones.includes(phone)) await q("UPDATE users SET is_admin=true WHERE id=$1", [u!.id], c);
+    if (admins.includes(phone)) await q("UPDATE users SET is_admin=true WHERE id=$1", [u!.id], c);
     return u!.id;
   });
 
@@ -133,21 +158,50 @@ export async function verifyOtp(rawPhone: string, code: string): Promise<void> {
     `INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1,$2, now() + ($3 || ' days')::interval)`,
     [userId, sha256(token), String(SESSION_DAYS)],
   );
-  cookies().set(COOKIE, token, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_DAYS * 86400,
-  });
+  if (opts.setCookie !== false) {
+    try {
+      cookies().set(COOKIE, token, {
+        httpOnly: true,
+        secure: prod,
+        sameSite: "lax",
+        path: "/",
+        maxAge: SESSION_DAYS * 86400,
+      });
+    } catch {
+      // Safe when called outside a cookie-writable context
+    }
+  }
+
+  const sessionUser = await one<SessionUser>(
+    `SELECT id, phone, display_name, is_customer, is_worker, is_admin, account_status, status_reason, suspended_until
+     FROM users WHERE id=$1 AND deleted_at IS NULL`,
+    [userId],
+  );
+  if (!sessionUser) throw new AppError("Failed to initialize session.");
+  return { user: sessionUser, token };
 }
 
-export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
-  if (isProd && process.env.ENABLE_DEMO_ACCOUNTS !== "true") {
+export async function verifyOtp(rawPhone: string, code: string): Promise<SessionUser> {
+  const { user } = await verifyOtpWithToken(rawPhone, code, { setCookie: true });
+  return user;
+}
+
+export async function loginAsDemoUserWithToken(
+  rawPhone: string,
+  opts: { setCookie?: boolean } = { setCookie: true },
+): Promise<{ user: SessionUser; token: string }> {
+  if (!demoAccountsEnabled()) {
     throw new AppError("Demo sign-in is disabled in production.", "forbidden");
   }
   const phone = normalizePkPhone(rawPhone);
   if (!phone) throw new AppError("Invalid phone number.");
+  const isAllowedDemo = DEMO_ACCOUNTS.some((d) => normalizePkPhone(d.phone) === phone);
+  if (!isAllowedDemo) {
+    throw new AppError("Demo sign-in is restricted to predefined demo accounts.", "forbidden");
+  }
+
+  const prod = isProductionEnv();
+  const admins = getAdminPhones();
 
   if (!(await isPostgresAvailable())) {
     let u = store.getUserByPhone(phone);
@@ -161,7 +215,7 @@ export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
         display_name: null,
         is_customer: true,
         is_worker: false,
-        is_admin: adminPhones.includes(phone),
+        is_admin: admins.includes(phone),
         account_status: "active",
         status_reason: null,
         suspended_until: null,
@@ -171,28 +225,36 @@ export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
       };
       store.users.set(newId, u);
     }
-    if (adminPhones.includes(phone)) {
+    if (admins.includes(phone) && !u.is_admin) {
       u.is_admin = true;
+      store.users.set(u.id, u);
     }
     const token = randomBytes(32).toString("hex");
     store.saveSession(u.id, sha256(token), SESSION_DAYS);
-    cookies().set(COOKIE, token, {
-      httpOnly: true,
-      secure: isProd,
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_DAYS * 86400,
-    });
+    if (opts.setCookie !== false) {
+      try {
+        cookies().set(COOKIE, token, {
+          httpOnly: true,
+          secure: prod,
+          sameSite: "lax",
+          path: "/",
+          maxAge: SESSION_DAYS * 86400,
+        });
+      } catch {}
+    }
     return {
-      id: u.id,
-      phone: u.phone,
-      display_name: u.display_name,
-      is_customer: u.is_customer,
-      is_worker: u.is_worker,
-      is_admin: u.is_admin,
-      account_status: u.account_status,
-      status_reason: u.status_reason,
-      suspended_until: u.suspended_until,
+      token,
+      user: {
+        id: u.id,
+        phone: u.phone,
+        display_name: u.display_name,
+        is_customer: u.is_customer,
+        is_worker: u.is_worker,
+        is_admin: u.is_admin,
+        account_status: u.account_status,
+        status_reason: u.status_reason,
+        suspended_until: u.suspended_until,
+      },
     };
   }
 
@@ -226,7 +288,7 @@ export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
       `INSERT INTO worker_profiles (user_id, bio, experience_years, accepting_bids)
        VALUES ($1, $2, 5, true)
        ON CONFLICT (user_id) DO UPDATE SET accepting_bids=true`,
-      [dbUser.id, `${displayName} · Verified Technician in Lahore`]
+      [dbUser.id, `${displayName} · Verified Provider in Lahore`]
     );
     await q(
       `INSERT INTO worker_categories (user_id, category_id)
@@ -242,7 +304,7 @@ export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
     );
   }
 
-  if (adminPhones.includes(phone)) {
+  if (admins.includes(phone)) {
     await q("UPDATE users SET is_admin=true WHERE id=$1", [dbUser!.id]);
   }
   const token = randomBytes(32).toString("hex");
@@ -250,21 +312,52 @@ export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
     `INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1,$2, now() + ($3 || ' days')::interval)`,
     [dbUser!.id, sha256(token), String(SESSION_DAYS)],
   );
-  cookies().set(COOKIE, token, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_DAYS * 86400,
-  });
+  if (opts.setCookie !== false) {
+    try {
+      cookies().set(COOKIE, token, {
+        httpOnly: true,
+        secure: prod,
+        sameSite: "lax",
+        path: "/",
+        maxAge: SESSION_DAYS * 86400,
+      });
+    } catch {}
+  }
 
-  const refreshed = await getUser();
+  const refreshed = await one<SessionUser>(
+    `SELECT id, phone, display_name, is_customer, is_worker, is_admin, account_status, status_reason, suspended_until
+     FROM users WHERE id=$1 AND deleted_at IS NULL`,
+    [dbUser!.id],
+  );
   if (!refreshed) throw new AppError("Failed to initialize session.");
-  return refreshed;
+  return { user: refreshed, token };
+}
+
+export async function loginAsDemoUser(rawPhone: string): Promise<SessionUser> {
+  const { user } = await loginAsDemoUserWithToken(rawPhone, { setCookie: true });
+  return user;
+}
+
+function extractSessionToken(): string | null {
+  try {
+    const cookieVal = cookies().get(COOKIE)?.value;
+    if (cookieVal) return cookieVal;
+  } catch {
+    // Not in a cookie request context
+  }
+  try {
+    const authHeader = headers().get("authorization") || headers().get("Authorization");
+    if (authHeader && /^Bearer\s+([0-9a-f]{32,128})$/i.test(authHeader.trim())) {
+      return authHeader.trim().replace(/^Bearer\s+/i, "");
+    }
+  } catch {
+    // Not in a headers request context
+  }
+  return null;
 }
 
 export async function logout(): Promise<void> {
-  const t = cookies().get(COOKIE)?.value;
+  const t = extractSessionToken();
   if (t) {
     if (!(await isPostgresAvailable())) {
       store.deleteSession(sha256(t));
@@ -272,16 +365,32 @@ export async function logout(): Promise<void> {
       await q("DELETE FROM sessions WHERE token_hash=$1", [sha256(t)]);
     }
   }
-  cookies().delete(COOKIE);
+  try {
+    cookies().delete(COOKIE);
+  } catch {
+    // Safe for Bearer-only API logout
+  }
 }
 
-export const getUser = reactCache(async (): Promise<SessionUser | null> => {
-  const t = cookies().get(COOKIE)?.value;
-  if (!t) return null;
+export async function getUserFromToken(token: string | null): Promise<SessionUser | null> {
+  if (!token) return null;
 
   if (!(await isPostgresAvailable())) {
-    const u = store.getUserBySession(sha256(t));
+    const u = store.getUserBySession(sha256(token));
     if (!u) return null;
+    if (u.account_status === "suspended" && u.suspended_until && u.suspended_until < new Date()) {
+      const live = store.users.get(u.id);
+      if (live) {
+        live.account_status = "active";
+        live.status_reason = null;
+        live.suspended_until = null;
+        live.updated_at = new Date();
+      }
+      store.audit(null, "user.suspension_lapsed", "user", u.id);
+      u.account_status = "active";
+      u.status_reason = null;
+      u.suspended_until = null;
+    }
     return {
       id: u.id,
       phone: u.phone,
@@ -300,17 +409,47 @@ export const getUser = reactCache(async (): Promise<SessionUser | null> => {
             u.account_status, u.status_reason, u.suspended_until
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.deleted_at IS NULL`,
-    [sha256(t)],
+    [sha256(token)],
   );
   if (!u) return null;
-  // Temporary suspensions lapse automatically; bans never do.
   if (u.account_status === "suspended" && u.suspended_until && u.suspended_until < new Date()) {
     await q("UPDATE users SET account_status='active', status_reason=NULL, suspended_until=NULL WHERE id=$1", [u.id]);
     await audit(null, "user.suspension_lapsed", "user", u.id);
     u.account_status = "active";
   }
   return u;
+}
+
+export const getUser = reactCache(async (): Promise<SessionUser | null> => {
+  return getUserFromToken(extractSessionToken());
 });
+
+/** For JSON REST APIs: throws HTTP 401/403 AppErrors instead of Next.js HTML redirects. */
+export async function requireApiUser(): Promise<SessionUser> {
+  const u = await getUserFromToken(extractSessionToken());
+  if (!u) throw new AppError("Authentication required.", "unauthorized");
+  return u;
+}
+
+export async function requireApiActive(): Promise<SessionUser> {
+  const u = await requireApiUser();
+  if (u.account_status !== "active") {
+    throw new AppError("Your account is restricted. You can't do this. See your account screen to appeal.", "forbidden");
+  }
+  return u;
+}
+
+export async function requireApiWorker(): Promise<SessionUser> {
+  const u = await requireApiActive();
+  if (!u.is_worker) throw new AppError("Create a provider profile first.", "forbidden");
+  return u;
+}
+
+export async function requireApiAdmin(): Promise<SessionUser> {
+  const u = await requireApiUser();
+  if (!u.is_admin || u.account_status !== "active") throw new AppError("Not found.", "not_found");
+  return u;
+}
 
 /** For pages: any signed-in user (even restricted ones, who can still read/appeal). */
 export async function requireUser(): Promise<SessionUser> {

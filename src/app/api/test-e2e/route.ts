@@ -1,21 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { q, one, tx, isPostgresAvailable } from "@/lib/db";
 import { SessionUser } from "@/lib/auth";
 import { acceptBid } from "@/lib/bids";
 import { getPrivateDetails, CustomerJob } from "@/lib/jobs";
-import { isProd, cronSecret } from "@/lib/config";
+import { isProductionEnv, cronSecret } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  if (isProd) {
+  if (isProductionEnv()) {
     return new NextResponse("Not Found", { status: 404 });
   }
 
   if (cronSecret) {
     const authHeader = req.headers.get("authorization");
     const token = authHeader?.replace(/^Bearer\s+/i, "") || req.nextUrl.searchParams.get("secret");
-    if (!token || token !== cronSecret) {
+    const a = token ? Buffer.from(token) : null;
+    const b = Buffer.from(cronSecret);
+    if (!a || a.length !== b.length || !timingSafeEqual(a, b)) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
   }

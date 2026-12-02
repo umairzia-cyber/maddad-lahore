@@ -45,7 +45,8 @@ export default async function NotificationsPage() {
       </div>
 
       <p className="hint">
-        Showing your in-app notifications. (Push and SMS notification channels are not enabled yet).
+        Showing your live in-app notifications. Manage opt-in WhatsApp alerts in{" "}
+        <Link href="/account">Account settings</Link>.
       </p>
 
       {notifications.length === 0 ? (
@@ -63,8 +64,8 @@ export default async function NotificationsPage() {
                 key={n.id}
                 className="card"
                 style={{
-                  borderInlineStart: isUnread ? "4px solid var(--brand)" : "1px solid var(--line)",
-                  background: isUnread ? "#f4faf7" : "var(--surface)",
+                  borderInlineStart: isUnread ? "4px solid var(--emerald-700)" : "1px solid var(--line)",
+                  background: isUnread ? "var(--ok-soft)" : "var(--surface)",
                 }}
               >
                 <div className="row">

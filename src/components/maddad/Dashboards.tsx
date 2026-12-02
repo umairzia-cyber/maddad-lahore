@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import {
   IconAlertCircle,
   IconArrowRight,
@@ -53,8 +55,15 @@ export function CustomerDashboardView({
   onToast,
 }: CustomerDashboardProps) {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"jobs" | "bookings">("jobs");
   const [submittingAction, setSubmittingAction] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    destructive?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   // Hire modal state
   const [hireModalData, setHireModalData] = useState<{
@@ -78,34 +87,71 @@ export function CustomerDashboardView({
   const activeBookings = bookings.filter((b) => b.status !== "completed" && b.status !== "cancelled");
   const pastBookings = bookings.filter((b) => b.status === "completed" || b.status === "cancelled");
 
-  const handleConfirmCompletion = async (booking: BookingItem) => {
-    if (
-      !window.confirm(
+  const handleConfirmCompletion = (booking: BookingItem) => {
+    setPendingConfirm({
+      title: locale === "ur" ? "کام کی تکمیل کی تصدیق" : "Confirm work completed",
+      message:
         locale === "ur"
-          ? "کیا آپ تصدیق کرتے ہیں کہ کاریگر نے کام تسلی بخش مکمل کر دیا ہے؟"
-          : "Confirm that the technician has finished the work to your satisfaction?"
-      )
-    )
-      return;
+          ? "کیا آپ تصدیق کرتے ہیں کہ کام تسلی بخش مکمل ہو گیا ہے؟"
+          : "Confirm that the service has been completed to your satisfaction?",
+      onConfirm: async () => {
+        setPendingConfirm(null);
+        setSubmittingAction(`complete-${booking.id}`);
+        try {
+          const fd = new FormData();
+          fd.set("bookingId", booking.id);
+          fd.set("action", "confirm");
+          fd.set("jobId", booking.job_id);
+          const res = await progressAction(null, fd);
+          if (res?.error) {
+            onToast(res.error, "error");
+            return;
+          }
+          onToast(
+            locale === "ur"
+              ? "کام مکمل قرار دیا گیا۔ اب آپ ریویو لکھ سکتے ہیں۔"
+              : "Booking marked as completed. You can now leave a review.",
+          );
+          router.refresh();
+        } catch {
+          onToast(locale === "ur" ? "تصدیق کرتے وقت خرابی ہوئی۔" : "Failed to confirm completion.", "error");
+        } finally {
+          setSubmittingAction(null);
+        }
+      },
+    });
+  };
 
-    setSubmittingAction(`complete-${booking.id}`);
-    try {
-      const fd = new FormData();
-      fd.set("bookingId", booking.id);
-      fd.set("action", "confirm");
-      fd.set("jobId", booking.job_id);
-      await progressAction(null, fd);
-      onToast(
+  const handleCancelBooking = (booking: BookingItem) => {
+    setPendingConfirm({
+      title: locale === "ur" ? "بکنگ منسوخ کریں" : "Cancel booking",
+      message:
         locale === "ur"
-          ? "کام مکمل قرار دیا گیا۔ اب آپ کاریگر کے لیے جائزہ لکھ سکتے ہیں۔"
-          : "Job marked as completed. You can now leave a review for the technician."
-      );
-      window.location.reload();
-    } catch {
-      onToast(locale === "ur" ? "تصدیق کرتے وقت خرابی ہوئی۔" : "Failed to confirm completion.", "error");
-    } finally {
-      setSubmittingAction(null);
-    }
+          ? "کیا آپ واقعی کام شروع ہونے سے پہلے یہ بکنگ منسوخ کرنا چاہتے ہیں؟"
+          : "Cancel this booking before work starts?",
+      destructive: true,
+      onConfirm: async () => {
+        setPendingConfirm(null);
+        setSubmittingAction(`cancel-${booking.id}`);
+        try {
+          const fd = new FormData();
+          fd.set("bookingId", booking.id);
+          fd.set("action", "cancel");
+          fd.set("jobId", booking.job_id);
+          const res = await progressAction(null, fd);
+          if (res?.error) {
+            onToast(res.error, "error");
+            return;
+          }
+          onToast(locale === "ur" ? "بکنگ منسوخ کر دی گئی۔" : "Booking cancelled.");
+          router.refresh();
+        } catch {
+          onToast(locale === "ur" ? "بکنگ منسوخ کرتے وقت خرابی ہوئی۔" : "Failed to cancel booking.", "error");
+        } finally {
+          setSubmittingAction(null);
+        }
+      },
+    });
   };
 
   return (
@@ -126,17 +172,17 @@ export function CustomerDashboardView({
               {locale === "ur" ? "کسٹمر ہب" : "Customer Hub"}
             </span>
             <h1 style={{ margin: "4px 0 0", fontSize: "1.5rem", fontWeight: 800 }}>
-              {locale === "ur" ? "میرے کام اور بکنگز" : "My Repairs & Bookings"}
+              {locale === "ur" ? "میری درخواستیں اور بکنگز" : "My Requests & Bookings"}
             </h1>
             <p className="meta" style={{ margin: 0 }}>
               {locale === "ur"
-                ? "کوٹیشنز کا جائزہ لیں، کاریگر منتخب کریں اور کام کی تکمیل یقینی بنائیں۔"
-                : "Track quotes, compare technicians side-by-side, and coordinate service completion."}
+                ? "موصول شدہ ریٹس دیکھیں، اپنی پسند سے ہائر کریں اور کام مکمل ہونے کی تصدیق کریں۔"
+                : "Track quotes, compare local providers side-by-side, and manage your Lahore bookings."}
             </p>
           </div>
           <button type="button" onClick={onPostJob} className="btn btn-primary">
             <IconPlus size={16} />
-            <span>{locale === "ur" ? "نیا کام پوسٹ کریں" : "Post a New Repair"}</span>
+            <span>{locale === "ur" ? "نئی درخواست پوسٹ کریں" : "Post a New Request"}</span>
           </button>
         </div>
 
@@ -182,7 +228,7 @@ export function CustomerDashboardView({
           className="tab-btn"
         >
           <IconShieldCheck size={16} />
-          <span>{locale === "ur" ? "ایکٹو بکنگز اور کاریگر" : "Hired & Active Bookings"}</span>
+          <span>{locale === "ur" ? "ایکٹو بکنگز" : "Hired & Active Bookings"}</span>
           <span className="tab-badge">{bookings.length}</span>
         </button>
       </div>
@@ -193,17 +239,17 @@ export function CustomerDashboardView({
           {jobs.length === 0 ? (
             <EmptyState
               icon={<IconBriefcase size={24} />}
-              title={locale === "ur" ? "ابھی تک کوئی کام پوسٹ نہیں کیا گیا" : "No repair requests posted yet"}
+              title={locale === "ur" ? "ابھی تک کوئی درخواست پوسٹ نہیں کی گئی" : "No requests posted yet"}
               action={
                 <button type="button" className="btn btn-primary" onClick={onPostJob}>
                   <IconPlus size={16} />
-                  <span>{locale === "ur" ? "پہلا کام پوسٹ کریں" : "Post your first repair"}</span>
+                  <span>{locale === "ur" ? "پہلی درخواست پوسٹ کریں" : "Post your first request"}</span>
                 </button>
               }
             >
               {locale === "ur"
-                ? "پلمبنگ یا الیکٹریکل کام کی تفصیل درج کریں تاکہ قریبی کاریگر کوٹیشنز بھیج سکیں۔"
-                : "Describe a plumbing or electrical issue to receive quotes from nearby technicians."}
+                ? "مہندی، درزی، ٹیوشن، صفائی، شفٹنگ یا کسی بھی کام کی تفصیل پوسٹ کریں تاکہ قریبی سروس فراہم کنندگان ریٹ بھیج سکیں۔"
+                : "Post what you need — from mehndi, darzi, tutoring, or cleaning to shifting or repairs — and compare private quotes from nearby providers."}
             </EmptyState>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -270,11 +316,11 @@ export function CustomerDashboardView({
                               ? locale === "ur"
                                 ? "ابھی تک کوئی کوٹیشن موصول نہیں ہوئی"
                                 : "No quotes received yet"
-                              : `${job.bid_count} ${locale === "ur" ? "کاریگروں نے ریٹ بھیجے ہیں" : "technicians submitted quotes"}`}
+                              : `${job.bid_count} ${locale === "ur" ? "سروس فراہم کنندگان نے ریٹ بھیجے ہیں" : "providers submitted quotes"}`}
                           </div>
                           <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "var(--text-3)" }}>
                             {locale === "ur"
-                              ? "کاریگر کے ریٹس، تجربہ اور وقت کا موازنہ کریں اور اپنی پسند سے ہائر کریں۔"
+                              ? "ریٹس، تجربہ اور وقت کا موازنہ کریں اور اپنی پسند سے ہائر کریں۔"
                               : "Compare quotes side-by-side and choose who to hire with address protection."}
                           </p>
                         </div>
@@ -352,8 +398,8 @@ export function CustomerDashboardView({
                           {booking.title}
                         </h3>
                         <p className="meta" style={{ margin: 0 }}>
-                          {locale === "ur" ? "منتخب کاریگر:" : "Hired technician:"}{" "}
-                          <strong>{booking.worker_name || "Verified Technician"}</strong> ·{" "}
+                          {locale === "ur" ? "منتخب سروس فراہم کنندہ:" : "Hired provider:"}{" "}
+                          <strong>{booking.worker_name || "Local Provider"}</strong> ·{" "}
                           {fmtDateTime(booking.selected_at)}
                         </p>
                       </div>
@@ -374,22 +420,22 @@ export function CustomerDashboardView({
                     >
                       <div>
                         <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--emerald-400)", fontWeight: 800 }}>
-                          📞 {locale === "ur" ? "کاریگر سے براہ راست رابطہ:" : "Direct Technician Contact:"}
+                          📞 {locale === "ur" ? "براہ راست رابطہ:" : "Direct Provider Contact:"}
                         </div>
                         <div style={{ fontSize: "1.1rem", fontWeight: 800, marginTop: 4 }}>
-                          {booking.worker_name || "Technician"}
+                          {booking.worker_name || "Service Provider"}
                         </div>
                         <p className="hint" style={{ margin: "2px 0 0", fontSize: "0.82rem" }}>
                           {locale === "ur"
-                            ? "آمد کے درست وقت اور گلی کے راستے کے لیے کال کر کے رابطہ کریں۔"
-                            : "Call directly to coordinate arrival time or give directions."}
+                            ? "وقت اور پتے کی تفصیلات کے لیے براہ راست کال یا واٹس ایپ کریں۔"
+                            : "Call or message directly to coordinate timing and directions."}
                         </p>
                         {booking.worker_phone ? (() => {
                           const rawPhone = booking.worker_phone;
                           const clean = rawPhone.replace(/[^0-9]/g, "");
                           const waNumber = clean.startsWith("0") ? `92${clean.slice(1)}` : clean;
                           const waText = encodeURIComponent(
-                            `Assalam-o-Alaikum ${booking.worker_name || "Ustad ji"}, I hired you on Madadgaar for "${booking.title}".`
+                            `Assalam-o-Alaikum ${booking.worker_name || ""}, I hired you on Madadgaar for "${booking.title}".`
                           );
                           return (
                             <div style={{ marginTop: 8 }}>
@@ -441,33 +487,35 @@ export function CustomerDashboardView({
                         )}
                       </div>
 
-                      <div>
-                        <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--violet-300)", fontWeight: 800 }}>
-                          🔑 {locale === "ur" ? "آپ کا تصدیقی تکمیل کوڈ:" : "Your Completion Code:"}
+                      {booking.completion_code ? (
+                        <div>
+                          <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--violet-300)", fontWeight: 800 }}>
+                            🔑 {locale === "ur" ? "آپ کا تصدیقی تکمیل کوڈ:" : "Your Completion Code:"}
+                          </div>
+                          <div style={{ marginTop: 4 }}>
+                            <span
+                              className="completion-code-box"
+                              style={{
+                                fontSize: "1.35rem",
+                                padding: "4px 14px",
+                                borderRadius: "var(--r-xs)",
+                                background: "rgba(124, 58, 237, 0.15)",
+                                border: "1px solid var(--violet-400)",
+                                color: "var(--violet-200)",
+                                fontWeight: 800,
+                                letterSpacing: "0.15em",
+                              }}
+                            >
+                              {booking.completion_code}
+                            </span>
+                          </div>
+                          <p className="hint" style={{ margin: "4px 0 0", fontSize: "0.78rem" }}>
+                            {locale === "ur"
+                              ? "یہ 4 ہندسوں کا کوڈ صرف اسی وقت شیئر کریں جب کام تسلی بخش مکمل ہو جائے۔"
+                              : "Share this code with your provider only after the service is completed to your satisfaction."}
+                          </p>
                         </div>
-                        <div style={{ marginTop: 4 }}>
-                          <span
-                            className="completion-code-box"
-                            style={{
-                              fontSize: "1.35rem",
-                              padding: "4px 14px",
-                              borderRadius: "var(--r-xs)",
-                              background: "rgba(124, 58, 237, 0.15)",
-                              border: "1px solid var(--violet-400)",
-                              color: "var(--violet-200)",
-                              fontWeight: 800,
-                              letterSpacing: "0.15em",
-                            }}
-                          >
-                            7344
-                          </span>
-                        </div>
-                        <p className="hint" style={{ margin: "4px 0 0", fontSize: "0.78rem" }}>
-                          {locale === "ur"
-                            ? "یہ 4 ہندسوں کا کوڈ صرف اسی وقت کاریگر کو دیں جب وہ کام تسلی بخش مکمل کر لے۔"
-                            : "Read this code to the technician only after checking that the repair is fully finished."}
-                        </p>
-                      </div>
+                      ) : null}
                     </div>
 
                     {/* Action Buttons */}
@@ -487,8 +535,8 @@ export function CustomerDashboardView({
                         <span>{locale === "ur" ? "مکمل تفصیل دیکھیں →" : "View full details →"}</span>
                       </Link>
 
-                      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                        {!isCompleted && !isDisputed && (
+                      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                        {!isCompleted && !isDisputed && booking.status !== "cancelled" && (
                           <button
                             type="button"
                             onClick={() =>
@@ -507,7 +555,18 @@ export function CustomerDashboardView({
                           </button>
                         )}
 
-                        {!isCompleted && (
+                        {booking.status === "awarded" && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelBooking(booking)}
+                            disabled={isActing}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <span>{locale === "ur" ? "بکنگ منسوخ کریں" : "Cancel booking"}</span>
+                          </button>
+                        )}
+
+                        {booking.status === "completion_requested" && (
                           <button
                             type="button"
                             onClick={() => handleConfirmCompletion(booking)}
@@ -545,17 +604,30 @@ export function CustomerDashboardView({
           workerName={hireModalData.workerName}
           amount={hireModalData.amount}
           timingText={hireModalData.timingText}
-          onSuccess={() => {
+            onSuccess={() => {
             setHireModalData(null);
             onToast(
               locale === "ur"
-                ? "کاریگر منتخب ہو گیا اور گھر کا پتہ شیئر کر دیا گیا۔"
-                : "Technician hired! Exact address unlocked exclusively for them."
+                ? "ہائرنگ مکمل ہو گئی اور پتہ صرف منتخب فرد کے لیے کھل گیا۔"
+                : "Provider hired! Exact address unlocked exclusively for them."
             );
-            window.location.reload();
+            router.refresh();
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title || ""}
+        message={pendingConfirm?.message || ""}
+        destructive={pendingConfirm?.destructive}
+        confirmLabel={locale === "ur" ? "تصدیق کریں" : "Confirm"}
+        cancelLabel={locale === "ur" ? "منسوخ" : "Cancel"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          void pendingConfirm?.onConfirm();
+        }}
+      />
 
       {/* Report Modal */}
       {reportModalData && (
@@ -600,30 +672,34 @@ export function WorkerDashboardView({
   onToast,
 }: WorkerDashboardProps) {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"matching" | "my_bids">("matching");
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [confirmWithdrawBid, setConfirmWithdrawBid] = useState<WorkerBidItem | null>(null);
 
   const activeBids = bids.filter((b) => b.status === "active");
   const acceptedBids = bids.filter((b) => b.status === "accepted");
 
-  const handleWithdrawBid = async (bid: WorkerBidItem) => {
-    if (
-      !window.confirm(
-        locale === "ur"
-          ? `کیا آپ "${bid.title}" پر اپنی بولی واپس لینا چاہتے ہیں؟`
-          : `Withdraw your quote of Rs ${bid.amount.toLocaleString("en-PK")} for "${bid.title}"?`
-      )
-    )
-      return;
+  const handleWithdrawBid = (bid: WorkerBidItem) => {
+    setConfirmWithdrawBid(bid);
+  };
 
+  const executeWithdrawBid = async () => {
+    if (!confirmWithdrawBid) return;
+    const bid = confirmWithdrawBid;
+    setConfirmWithdrawBid(null);
     setWithdrawingId(bid.id);
     try {
       const fd = new FormData();
       fd.set("bidId", bid.id);
       fd.set("jobId", bid.job_id);
-      await withdrawBidAction(null, fd);
+      const res = await withdrawBidAction(null, fd);
+      if (res?.error) {
+        onToast(res.error, "error");
+        return;
+      }
       onToast(locale === "ur" ? "بولی واپس لے لی گئی۔" : "Quote withdrawn.");
-      window.location.reload();
+      router.refresh();
     } catch {
       onToast(locale === "ur" ? "بولی واپس لیتے وقت خرابی ہوئی۔" : "Failed to withdraw quote.", "error");
     } finally {
@@ -646,15 +722,15 @@ export function WorkerDashboardView({
         <div className="row-between" style={{ flexWrap: "wrap", gap: 14 }}>
           <div>
             <span className="hero-eyebrow" style={{ color: "var(--emerald-400)" }}>
-              {locale === "ur" ? "کاریگر پورٹل" : "Technician Portal"}
+              {locale === "ur" ? "سروس پرووائیڈر پورٹل" : "Provider Portal"}
             </span>
             <h1 style={{ margin: "4px 0 0", fontSize: "1.5rem", fontWeight: 800 }}>
-              {locale === "ur" ? "لاہور کے کام اور بولیاں" : "Available Jobs & Quotes"}
+              {locale === "ur" ? "لاہور کے دستیاب کام اور ریٹس" : "Available Requests & Quotes"}
             </h1>
             <p className="meta" style={{ margin: 0 }}>
               {locale === "ur"
-                ? "اپنے قریبی علاقوں کے نئے کام دیکھیں اور کسٹمرز کو اپنا ریٹ بھیجیں۔"
-                : "Browse local repair requests in your service areas and submit competitive quotes."}
+                ? "اپنے منتخب علاقوں اور کیٹیگریز کے نئے کام دیکھیں اور کسٹمرز کو اپنا ریٹ بھیجیں۔"
+                : "Browse local requests matching your services and Lahore areas, and send private quotes."}
             </p>
           </div>
           <button type="button" onClick={onOpenProfile} className="btn btn-secondary">
@@ -908,6 +984,25 @@ export function WorkerDashboardView({
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmWithdrawBid)}
+        title={locale === "ur" ? "بولی واپس لیں" : "Withdraw quote"}
+        message={
+          confirmWithdrawBid
+            ? locale === "ur"
+              ? `کیا آپ "${confirmWithdrawBid.title}" پر اپنی بولی واپس لینا چاہتے ہیں؟`
+              : `Withdraw your quote of Rs ${confirmWithdrawBid.amount.toLocaleString("en-PK")} for "${confirmWithdrawBid.title}"?`
+            : ""
+        }
+        destructive
+        confirmLabel={locale === "ur" ? "بولی واپس لیں" : "Withdraw quote"}
+        cancelLabel={locale === "ur" ? "منسوخ" : "Cancel"}
+        onCancel={() => setConfirmWithdrawBid(null)}
+        onConfirm={() => {
+          void executeWithdrawBid();
+        }}
+      />
     </div>
   );
 }

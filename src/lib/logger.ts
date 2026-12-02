@@ -3,18 +3,17 @@ const SENSITIVE =
   /(otp|code|token|secret|password|cookie|authorization|phone|cnic|address|lat|lng|lon|coord|point|contact|storage_?key|session)/i;
 
 export function redact(value: unknown, depth = 0): unknown {
-  if (value == null || depth > 4) return value;
+  if (value == null) return value;
   if (typeof value === "string") return value.length > 200 ? value.slice(0, 200) + "…" : value;
+  if (typeof value !== "object") return value;
+  if (depth > 4) return "[TRUNCATED]";
   if (Array.isArray(value)) return value.slice(0, 20).map((v) => redact(v, depth + 1));
-  if (typeof value === "object") {
-    if (value instanceof Error) return { name: value.name, message: redactText(value.message) };
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = SENSITIVE.test(k) ? "[REDACTED]" : redact(v, depth + 1);
-    }
-    return out;
+  if (value instanceof Error) return { name: value.name, message: redactText(value.message) };
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    out[k] = SENSITIVE.test(k) ? "[REDACTED]" : redact(v, depth + 1);
   }
-  return value;
+  return out;
 }
 
 /** Masks phone-number-like and long digit sequences in free text (e.g. DB error messages). */

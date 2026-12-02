@@ -2,7 +2,7 @@ import { mkdir, writeFile, readFile, rm } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
 import os from "os";
-import { storage, isProd } from "./config";
+import { storage, isProductionEnv } from "./config";
 import { AppError } from "./state";
 import {
   isSupabaseConfigured,
@@ -51,8 +51,16 @@ export async function putPrivate(
   if (!mime) throw new AppError("Only JPEG, PNG or WebP photos are allowed.");
   // Photos other users can see must not carry EXIF (it can include GPS coordinates).
   // The browser picker re-encodes via canvas, which strips EXIF; direct uploads with EXIF are refused.
-  if (bucket !== "identity" && mime === "image/jpeg" && data.subarray(0, 65536).includes(Buffer.from("Exif\0\0", "binary")))
-    throw new AppError("This photo contains location metadata. Please choose it again using the photo button so it can be cleaned.");
+  if (bucket !== "identity") {
+    const head = data.subarray(0, 65536);
+    const hasExif =
+      (mime === "image/jpeg" && head.includes(Buffer.from("Exif\0\0", "binary"))) ||
+      (mime === "image/png" && data.includes(Buffer.from("eXIf", "binary"))) ||
+      (mime === "image/webp" && data.includes(Buffer.from("EXIF", "binary")));
+    if (hasExif) {
+      throw new AppError("This photo contains location metadata. Please choose it again using the photo button so it can be cleaned.");
+    }
+  }
 
   const filename = `${randomUUID()}.${MIME_EXT[mime]}`;
   const key = `${bucket}/${filename}`;
@@ -60,14 +68,14 @@ export async function putPrivate(
   // If Supabase Storage is configured and chosen as the storage driver, upload to cloud bucket
   if (storage.driver === "supabase") {
     if (!isSupabaseConfigured()) {
-      if (isProd) throw new AppError("Cloud storage is required in production but not configured.");
+      if (isProductionEnv()) throw new AppError("Cloud storage is required in production but not configured.");
     } else {
       try {
         await uploadToSupabaseStorage(bucket, filename, data, mime);
         return { key, mime };
       } catch (err) {
         console.error("[Storage] Supabase storage upload failed:", err);
-        if (isProd) throw new AppError("Photo upload to cloud storage failed. Please try again.");
+        if (isProductionEnv()) throw new AppError("Photo upload to cloud storage failed. Please try again.");
       }
     }
   }

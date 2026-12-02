@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
-import { q, isPostgresAvailable } from "@/lib/db";
+import { getNotificationPrefs } from "@/lib/account";
+import { whatsappNotificationsConfigured } from "@/lib/notify";
 import { maskPhone } from "@/lib/phone";
 import { dt } from "@/lib/format";
 import { supportEmail } from "@/lib/config";
@@ -11,15 +12,14 @@ export const metadata: Metadata = { title: "Account" };
 
 export default async function Account({ searchParams }: { searchParams: { setup?: string } }) {
   const user = await requireUser();
-  const prefs = !(await isPostgresAvailable())
-    ? { in_app: true }
-    : (await q<{ notification_prefs: { in_app: boolean } }>("SELECT notification_prefs FROM users WHERE id=$1", [user.id]))[0]?.notification_prefs;
+  const prefs = await getNotificationPrefs(user);
+  const waLive = whatsappNotificationsConfigured();
   const restricted = user.account_status !== "active";
 
   return (
     <div style={{ maxWidth: 640 }}>
       <h1>{searchParams.setup ? "Welcome! One quick step" : "Your account"}</h1>
-      <p className="meta">Signed in as {maskPhone(user.phone)}</p>
+      <p className="meta">Signed in as <span dir="ltr" className="ltr-value">{maskPhone(user.phone)}</span></p>
 
       {restricted && (
         <section className="card" aria-labelledby="restricted">
@@ -38,9 +38,9 @@ export default async function Account({ searchParams }: { searchParams: { setup?
         <h2 style={{ marginTop: 0 }}>Your name</h2>
         <ActionForm action={saveNameAction}>
           {searchParams.setup && <input type="hidden" name="setup" value="1" />}
-          <div className="field">
+          <div className="field" style={{ marginBottom: 12 }}>
             <label htmlFor="displayName">Display name</label>
-            <input id="displayName" name="displayName" type="text" defaultValue={user.display_name ?? ""} required minLength={2} maxLength={60} autoComplete="name" />
+            <input id="displayName" name="displayName" type="text" dir="auto" defaultValue={user.display_name ?? ""} required minLength={2} maxLength={60} autoComplete="name" />
             <p className="hint">Shown on your jobs, bids and reviews. Don&apos;t include your phone number.</p>
           </div>
           <Submit>Save</Submit>
@@ -50,9 +50,24 @@ export default async function Account({ searchParams }: { searchParams: { setup?
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Notifications</h2>
         <ActionForm action={prefsAction}>
-          <label className="check"><input type="checkbox" name="in_app" defaultChecked={prefs?.in_app ?? true} /> In-app notifications</label>
-          <p className="hint">Push and SMS notifications are not available yet.</p>
-          <Submit>Save</Submit>
+          <div className="stack-sm" style={{ marginBottom: 12 }}>
+            <label className="check">
+              <input type="checkbox" name="in_app" defaultChecked={prefs.in_app} />
+              <span>In-app real-time alerts (new quotes, private chat, booking updates)</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" name="whatsapp" defaultChecked={prefs.whatsapp} />
+              <span>
+                WhatsApp alerts (opt-in — never includes exact house addresses or phone numbers)
+              </span>
+            </label>
+            <p className="hint">
+              {waLive
+                ? "WhatsApp Cloud alerts are configured on this deployment."
+                : "WhatsApp alert delivery activates automatically once WHATSAPP_API_TOKEN is configured; your preference is saved now."}
+            </p>
+          </div>
+          <Submit>Save preferences</Submit>
         </ActionForm>
       </section>
 
@@ -60,7 +75,10 @@ export default async function Account({ searchParams }: { searchParams: { setup?
         <h2 id="delete" style={{ marginTop: 0 }}>Delete my account</h2>
         <p>This removes your phone number, name, photos, identity documents and exact addresses. Reviews and booking records may remain without personal identifiers. It can&apos;t be undone, and is blocked while you have an active booking.</p>
         <ActionForm action={deleteAccountAction} confirm="Delete your account permanently?">
-          <div className="field"><label htmlFor="confirm">Type DELETE to confirm</label><input id="confirm" name="confirm" type="text" autoComplete="off" /></div>
+          <div className="field" style={{ marginBottom: 12 }}>
+            <label htmlFor="confirm">Type DELETE to confirm</label>
+            <input id="confirm" name="confirm" type="text" autoComplete="off" />
+          </div>
           <Submit className="btn btn-danger">Delete my account</Submit>
         </ActionForm>
       </section>

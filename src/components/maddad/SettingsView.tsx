@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   IconSettings,
   IconCheck,
@@ -24,9 +25,11 @@ export function SettingsView({
   onNavigateAuth,
 }: SettingsViewProps) {
   const { locale } = useI18n();
+  const router = useRouter();
   const [displayName, setDisplayName] = useState(currentUser?.display_name || "");
   const [savingName, setSavingName] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
 
   if (!currentUser) {
     return (
@@ -81,11 +84,8 @@ export function SettingsView({
   };
 
   const handleDeleteAccount = async () => {
-    const input = prompt("To permanently delete your Lahore pilot account, type DELETE:");
-    if (input !== "DELETE") {
-      if (input !== null) {
-        showToast("Account deletion cancelled. You must type DELETE exactly.");
-      }
+    if (deleteConfirmText.trim() !== "DELETE") {
+      showToast("Please type DELETE exactly to confirm permanent account deletion.");
       return;
     }
 
@@ -99,7 +99,8 @@ export function SettingsView({
       showToast(`Error: ${res.error}`);
     } else {
       showToast("Account deleted.");
-      window.location.reload();
+      router.push("/?deleted=1");
+      router.refresh();
     }
   };
 
@@ -191,18 +192,33 @@ export function SettingsView({
             >
               Customer Active
             </span>
-            <span
-              style={{
-                fontSize: "0.75rem",
-                fontWeight: 700,
-                padding: "3px 8px",
-                borderRadius: 4,
-                background: "rgba(59, 130, 246, 0.15)",
-                color: "#60a5fa",
-              }}
-            >
-              Worker Active
-            </span>
+            {currentUser.is_worker ? (
+              <span
+                style={{
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  padding: "3px 8px",
+                  borderRadius: 4,
+                  background: "rgba(59, 130, 246, 0.15)",
+                  color: "#60a5fa",
+                }}
+              >
+                Worker Active
+              </span>
+            ) : (
+              <span
+                style={{
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  padding: "3px 8px",
+                  borderRadius: 4,
+                  background: "rgba(148, 163, 184, 0.12)",
+                  color: "var(--text-3)",
+                }}
+              >
+                Customer Only
+              </span>
+            )}
           </div>
         </div>
 
@@ -274,16 +290,20 @@ export function SettingsView({
           <p style={{ fontSize: "0.78rem", color: "var(--text-3)", margin: 0 }}>
             Permanently erase your profile, active listings, and unfulfilled bids from the Lahore database.
           </p>
-          <div style={{ marginTop: 4 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
+            <input
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="Type DELETE to confirm"
+              aria-label="Type DELETE to confirm account deletion"
+              style={{ maxWidth: 220 }}
+            />
             <button
               type="button"
               onClick={handleDeleteAccount}
-              disabled={deleting}
-              className="btn btn-ghost btn-sm"
-              style={{
-                color: "var(--rose-400)",
-                border: "1px solid rgba(244, 63, 94, 0.3)",
-              }}
+              disabled={deleting || deleteConfirmText.trim() !== "DELETE"}
+              className="btn btn-danger btn-sm"
             >
               <span>{deleting ? "Deleting..." : "Permanently Delete My Account"}</span>
             </button>

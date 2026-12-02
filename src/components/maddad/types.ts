@@ -14,6 +14,8 @@ export interface PublicJobItem {
   bid_count: number;
   min_bid?: number | null;
   max_bid?: number | null;
+  market_lowest_bid?: number | null;
+  approx_distance_km?: number | null;
   my_bid_status?: string | null;
   is_demo?: boolean;
   listing_type?: "item_sale" | "service_request" | "service_offer" | "job_opportunity" | string | null;
@@ -37,6 +39,7 @@ export interface BookingItem {
   worker_name?: string | null;
   customer_phone?: string | null;
   worker_phone?: string | null;
+  completion_code?: string | null;
   selected_at: string | Date;
   completed_at?: string | Date | null;
 }
@@ -86,6 +89,9 @@ export interface WorkerProfileData {
   bio: string;
   experience_years: number;
   accepting_bids: boolean;
+  paused_until?: string | Date | null;
+  hide_avatar_publicly?: boolean;
+  has_avatar?: boolean;
   identity_status: string;
   categories: number[];
   areas: number[];
@@ -94,6 +100,9 @@ export interface WorkerProfileData {
 export interface AreaOption {
   id: number;
   name: string;
+  name_ur?: string;
+  lat?: number;
+  lng?: number;
 }
 
 export interface CategoryOption {
@@ -102,6 +111,8 @@ export interface CategoryOption {
   slug: string;
   name_ur?: string;
   icon?: string;
+  typical_min_pkr?: number | null;
+  typical_max_pkr?: number | null;
 }
 
 export interface DemoAccount {

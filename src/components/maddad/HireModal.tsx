@@ -41,8 +41,8 @@ export function HireModal({
     if (!cleanAddress || cleanAddress.length < 5) {
       setError(
         locale === "ur"
-          ? "براہ کرم اپنا مکمل مکان نمبر اور گلی کا پتہ درج کریں (کم از کم 5 حروف) تاکہ کاریگر آسانی سے پہنچ سکے۔"
-          : "Please enter your complete house and street address (at least 5 characters) so the technician can arrive."
+          ? "براہ کرم اپنا مکمل پتہ اور گلی درج کریں (کم از کم 5 حروف) تاکہ سروس فراہم کنندہ آسانی سے پہنچ سکے۔"
+          : "Please enter your complete street address (at least 5 characters) so your hired provider can reach you."
       );
       return;
     }
@@ -62,7 +62,12 @@ export function HireModal({
       } else {
         onSuccess();
       }
-    } catch {
+    } catch (err: any) {
+      const digest = err?.digest;
+      if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+        onSuccess();
+        return;
+      }
       setError(
         locale === "ur"
           ? "کاریگر منتخب کرتے وقت خرابی پیش آئی۔ دوبارہ کوشش کریں۔"
@@ -79,7 +84,7 @@ export function HireModal({
       onClose={onClose}
       title={
         locale === "ur"
-          ? `کاریگر منتخب کریں — ${workerName}`
+          ? `ہائرنگ کی تصدیق کریں — ${workerName}`
           : `Confirm hiring ${workerName}`
       }
       eyebrow={
@@ -116,7 +121,7 @@ export function HireModal({
               {pkr(amount)}
             </div>
             <div style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>
-              {locale === "ur" ? "مزدوری (براہ راست ادائیگی)" : "Agreed labour offer"}
+              {locale === "ur" ? "طے شدہ ریٹ (براہ راست ادائیگی)" : "Agreed rate (direct payment)"}
             </div>
           </div>
         </div>
@@ -135,8 +140,8 @@ export function HireModal({
           <IconLock size={14} style={{ verticalAlign: "middle", marginInlineEnd: 6, color: "var(--emerald-400)" }} />
           <strong>{locale === "ur" ? "رازداری کا اصول:" : "Privacy guarantee:"}</strong>{" "}
           {locale === "ur"
-            ? "آپ کے گھر کا پتہ صرف اس منتخب کاریگر کو نظر آئے گا۔ دیگر تمام کاریگروں کے لیے آپ کا پتہ اور فون بند رہے گا۔"
-            : "Your exact address and phone number are shared exclusively with this technician. Other bidders will never see your location."}
+            ? "آپ کا مکمل پتہ صرف اس منتخب فرد کو نظر آئے گا۔ باقی تمام لوگوں کے لیے آپ کا پتہ اور فون خفیہ رہے گا۔"
+            : "Your exact address and phone number are shared exclusively with this provider. Other bidders will never see your location."}
         </div>
 
         {error && (

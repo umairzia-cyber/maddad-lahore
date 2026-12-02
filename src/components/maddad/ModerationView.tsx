@@ -33,6 +33,11 @@ export function ModerationView({
 }: ModerationViewProps) {
   const [activeReports, setActiveReports] = useState(reports);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    report: ReportItem;
+    action: "warn" | "suspend";
+  } | null>(null);
+  const [actionReason, setActionReason] = useState("");
 
   if (!currentUser?.is_admin && process.env.NODE_ENV === "production") {
     return (
@@ -60,30 +65,38 @@ export function ModerationView({
             This portal is restricted to platform administrators and safety reviewers.
           </p>
           <button type="button" onClick={onNavigateAuth} className="btn btn-primary" style={{ margin: "0 auto" }}>
-            Switch to Fatima Moderator Demo
+            Sign In with Admin Account
           </button>
         </div>
       </div>
     );
   }
 
-  const handleAction = async (reportId: string, action: "dismiss" | "warn_user" | "suspend_user") => {
-    let reason = "Admin resolution";
-    if (action === "warn_user") {
-      const input = prompt("Reason for warning the user:");
-      if (!input) return;
-      reason = input;
-    } else if (action === "suspend_user") {
-      const input = prompt("Reason for suspending this account permanently:");
-      if (!input) return;
-      reason = input;
+  const executeAction = async (
+    report: ReportItem,
+    action: "dismiss_report" | "warn" | "suspend",
+    customReason?: string,
+  ) => {
+    const reason =
+      action === "dismiss_report"
+        ? "Report reviewed and dismissed by moderator"
+        : (customReason || "").trim();
+
+    if (action !== "dismiss_report" && reason.length < 5) {
+      showToast("Error: Reason must be at least 5 characters.");
+      return;
     }
 
-    setBusyId(reportId);
+    setBusyId(report.id);
     const fd = new FormData();
-    fd.set("reportId", reportId);
+    fd.set("reportId", report.id);
+    fd.set("targetType", report.target_type);
+    fd.set("targetId", report.target_id);
     fd.set("action", action);
     fd.set("reason", reason);
+    if (action === "suspend") {
+      fd.set("days", "7");
+    }
 
     const res = await moderateAction(null, fd);
     setBusyId(null);
@@ -91,9 +104,23 @@ export function ModerationView({
     if (res?.error) {
       showToast(`Error: ${res.error}`);
     } else {
-      showToast(action === "dismiss" ? "Report dismissed." : action === "warn_user" ? "Warning issued." : "Account suspended.");
-      setActiveReports((prev) => prev.filter((r) => r.id !== reportId));
+      showToast(action === "dismiss_report" ? "Report dismissed." : action === "warn" ? "Warning issued." : "Account suspended for 7 days.");
+      setActiveReports((prev) => prev.filter((r) => r.id !== report.id));
+      setPendingAction(null);
+      setActionReason("");
     }
+  };
+
+  const handleAction = (
+    report: ReportItem,
+    action: "dismiss_report" | "warn" | "suspend",
+  ) => {
+    if (action === "dismiss_report") {
+      void executeAction(report, action);
+      return;
+    }
+    setPendingAction({ report, action });
+    setActionReason("");
   };
 
   return (
@@ -227,31 +254,97 @@ export function ModerationView({
                 <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap", paddingTop: 6 }}>
                   <button
                     type="button"
-                    onClick={() => handleAction(r.id, "dismiss")}
+                    onClick={() => handleAction(r, "dismiss_report")}
                     disabled={busyId === r.id}
                     className="btn btn-secondary btn-sm"
                   >
                     Dismiss Report
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAction(r.id, "warn_user")}
-                    disabled={busyId === r.id}
-                    className="btn btn-ghost btn-sm"
-                    style={{ color: "var(--amber-300)", border: "1px solid rgba(245, 158, 11, 0.3)" }}
-                  >
-                    Warn Target
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAction(r.id, "suspend_user")}
-                    disabled={busyId === r.id}
-                    className="btn btn-ghost btn-sm"
-                    style={{ color: "var(--rose-400)", border: "1px solid rgba(244, 63, 94, 0.3)" }}
-                  >
-                    Suspend Target
-                  </button>
+                  {r.target_type === "user" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleAction(r, "warn")}
+                        disabled={busyId === r.id}
+                        className="btn btn-ghost btn-sm"
+                        style={{ color: "var(--amber-300)", border: "1px solid rgba(245, 158, 11, 0.3)" }}
+                      >
+                        Warn User
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAction(r, "suspend")}
+                        disabled={busyId === r.id}
+                        className="btn btn-ghost btn-sm"
+                        style={{ color: "var(--rose-400)", border: "1px solid rgba(244, 63, 94, 0.3)" }}
+                      >
+                        Suspend (7d)
+                      </button>
+                    </>
+                  )}
                 </div>
+
+                {pendingAction?.report.id === r.id && (
+                  <div
+                    role="region"
+                    aria-label="Moderation action reason"
+                    style={{
+                      marginTop: 6,
+                      padding: 12,
+                      borderRadius: "var(--radius-sm)",
+                      background: "var(--ink-1)",
+                      border: "1px solid var(--graphite-700)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                    }}
+                  >
+                    <label
+                      htmlFor={`mod-reason-${r.id}`}
+                      style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-1)" }}
+                    >
+                      {pendingAction.action === "warn"
+                        ? "Reason for warning this user (min 5 characters)"
+                        : "Reason for suspending this account for 7 days (min 5 characters)"}
+                    </label>
+                    <input
+                      id={`mod-reason-${r.id}`}
+                      type="text"
+                      value={actionReason}
+                      onChange={(e) => setActionReason(e.target.value)}
+                      placeholder="Enter clear moderation reason..."
+                      style={{
+                        width: "100%",
+                        padding: "8px 10px",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid var(--graphite-700)",
+                        background: "var(--input-bg)",
+                        color: "var(--text)",
+                        fontSize: "0.84rem",
+                      }}
+                    />
+                    <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setPendingAction(null);
+                          setActionReason("");
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busyId === r.id || actionReason.trim().length < 5}
+                        onClick={() => executeAction(r, pendingAction.action, actionReason)}
+                      >
+                        {pendingAction.action === "warn" ? "Confirm Warning" : "Confirm 7d Suspension"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

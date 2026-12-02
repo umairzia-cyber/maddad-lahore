@@ -63,6 +63,7 @@ export interface UnifiedAppProps {
   demoAccounts: DemoAccount[] | null;
   areas: AreaOption[];
   categories: CategoryOption[];
+  photoUploadsEnabled?: boolean;
 }
 
 type TabType =
@@ -105,6 +106,7 @@ function UnifiedAppContent({
   demoAccounts,
   areas,
   categories,
+  photoUploadsEnabled,
 }: UnifiedAppProps) {
   const { t, locale, toggleLocale } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>(() =>
@@ -315,13 +317,13 @@ function UnifiedAppContent({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className="pill pill-violet" style={{ textTransform: "capitalize", fontWeight: 700 }}>
               {activeTab === "customer_dashboard"
-                ? "Customer Dashboard"
+                ? "My Activity"
                 : activeTab === "worker_dashboard"
-                ? "Technician Portal"
+                ? "Provider Portal"
                 : activeTab === "worker_profile"
-                ? "Technician Profile"
+                ? "Provider Profile"
                 : activeTab === "post"
-                ? "Post an Ad"
+                ? "Post a Request"
                 : activeTab.replace("_", " ")}
             </span>
             {currentUser && (
@@ -375,14 +377,14 @@ function UnifiedAppContent({
                         {activeCustomerJob.area}
                       </span>
                     </div>
-                    <div style={{ fontSize: "0.96rem", fontWeight: 700, color: "#FFFFFF", marginTop: 2 }}>
+                    <div style={{ fontSize: "0.96rem", fontWeight: 700, color: "var(--text)", marginTop: 2 }}>
                       &ldquo;{activeCustomerJob.title}&rdquo;
                     </div>
                     <div style={{ fontSize: "0.82rem", color: "var(--text-2)", marginTop: 2 }}>
                       {activeCustomerJob.bid_count > 0 ? (
                         <>
                           <strong style={{ color: "var(--emerald-300)" }}>
-                            {activeCustomerJob.bid_count} {locale === "ur" ? "کاریگروں کے ریٹس موصول" : `quote${activeCustomerJob.bid_count > 1 ? "s" : ""} waiting`}
+                            {activeCustomerJob.bid_count} {locale === "ur" ? "ریٹس موصول" : `quote${activeCustomerJob.bid_count > 1 ? "s" : ""} waiting`}
                           </strong>
                           {activeCustomerJob.min_bid && activeCustomerJob.max_bid ? (
                             <span style={{ color: "var(--text-3)", marginLeft: 6 }}>
@@ -392,7 +394,7 @@ function UnifiedAppContent({
                         </>
                       ) : (
                         <span style={{ color: "var(--text-3)" }}>
-                          {locale === "ur" ? "کاریگروں کو الرٹ بھیج دیا گیا ہے · کوٹیشنز کا انتظار..." : "Dispatched to verified ustads · Waiting for incoming quotes"}
+                          {locale === "ur" ? "قریبی سروس فراہم کنندگان کو اطلاع بھیج دی گئی ہے · ریٹس کا انتظار..." : "Sent to nearby Lahore providers · Waiting for incoming quotes"}
                         </span>
                       )}
                     </div>
@@ -423,6 +425,7 @@ function UnifiedAppContent({
 
             <Hero
               user={currentUser}
+              categories={categories}
               realOpenCount={realCount}
               sampleCount={sampleCount}
               onPost={(cat) => {
@@ -430,10 +433,10 @@ function UnifiedAppContent({
                 switchTab("post");
               }}
               onBrowseCategoryRateCards={(catSlug) => {
-                setMarketplaceMode("rate_cards");
+                setMarketplaceMode("requests");
                 setMarketplaceCategory(catSlug);
                 setTimeout(() => {
-                  const el = document.getElementById("providers-catalog");
+                  const el = document.getElementById("marketplace-feed");
                   if (el) el.scrollIntoView({ behavior: "smooth" });
                 }, 50);
               }}
@@ -443,6 +446,7 @@ function UnifiedAppContent({
 
             <MarketplaceView
               jobs={initialPublicJobs}
+              categories={categories}
               areas={areas}
               user={currentUser}
               ownJobIds={ownJobIds}
@@ -465,6 +469,7 @@ function UnifiedAppContent({
               categories={categories}
               areas={areas}
               initialCategory={preselectedCategory}
+              photoUploadsEnabled={Boolean(photoUploadsEnabled)}
               onNeedAuth={(phone) => {
                 if (phone) setAuthInitialPhone(phone);
                 switchTab("auth");
@@ -515,7 +520,7 @@ function UnifiedAppContent({
               }
             }
             bids={initialWorkerBids}
-            matchingJobs={initialWorkerJobs.length > 0 ? initialWorkerJobs : initialPublicJobs}
+            matchingJobs={currentUser?.is_worker ? initialWorkerJobs : initialPublicJobs}
             onOpenJob={(job) => setActiveJobModal(job)}
             onOpenProfile={() => switchTab("worker_profile")}
             onToast={(msg) => showToast(msg)}
@@ -601,74 +606,7 @@ function UnifiedAppContent({
         />
       )}
 
-      {/* Mobile Bottom Dock for fast thumb-friendly navigation on small screens */}
-      <nav className="mobile-dock" aria-label={locale === "ur" ? "موبائل نیویگیشن" : "Mobile navigation"}>
-        <button
-          type="button"
-          className={`mobile-dock-btn ${activeTab === "marketplace" ? "is-active" : ""}`}
-          onClick={() => switchTab("marketplace")}
-          aria-label={locale === "ur" ? "مارکیٹ پلیس" : "Marketplace"}
-        >
-          <IconSearch size={20} aria-hidden="true" />
-          <span>{locale === "ur" ? "مارکیٹ" : "Market"}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`mobile-dock-btn ${activeTab === "post" ? "is-active" : ""}`}
-          onClick={() => switchTab("post")}
-          aria-label={locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Job"}
-        >
-          <div className="mobile-dock-plus">
-            <IconPlus size={18} aria-hidden="true" />
-          </div>
-          <span>{locale === "ur" ? "درخواست" : "Post"}</span>
-        </button>
-
-        {currentUser?.is_worker ? (
-          <button
-            type="button"
-            className={`mobile-dock-btn ${activeTab === "worker_dashboard" ? "is-active" : ""}`}
-            onClick={() => switchTab("worker_dashboard")}
-            aria-label={locale === "ur" ? "کاریگر پورٹل" : "Technician Portal"}
-          >
-            <IconWrench size={20} aria-hidden="true" />
-            <span>{locale === "ur" ? "کاریگر" : "Worker"}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`mobile-dock-btn ${activeTab === "customer_dashboard" ? "is-active" : ""}`}
-            onClick={() => (currentUser ? switchTab("customer_dashboard") : switchTab("auth"))}
-            aria-label={locale === "ur" ? "میرے کام اور ڈیش بورڈ" : "My Dashboard"}
-          >
-            <IconBriefcase size={20} aria-hidden="true" />
-            <span>{locale === "ur" ? "میرے کام" : "My Jobs"}</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          className={`mobile-dock-btn ${activeTab === "notifications" ? "is-active" : ""}`}
-          onClick={() => switchTab("notifications")}
-          aria-label={locale === "ur" ? "اطلاعات" : "Notifications"}
-          style={{ position: "relative" }}
-        >
-          <IconBell size={20} aria-hidden="true" />
-          {unreadCount > 0 && <span className="mobile-dock-badge" aria-label={`${unreadCount} ${locale === "ur" ? "نئی اطلاعات" : "unread"}`} />}
-          <span>{locale === "ur" ? "اطلاعات" : "Alerts"}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`mobile-dock-btn ${activeTab === "settings" || activeTab === "auth" ? "is-active" : ""}`}
-          onClick={() => (currentUser ? switchTab("settings") : switchTab("auth"))}
-          aria-label={currentUser ? (locale === "ur" ? "اکاؤنٹ" : "Account") : (locale === "ur" ? "لاگ اِن" : "Sign in")}
-        >
-          <IconUser size={20} aria-hidden="true" />
-          <span>{currentUser ? (locale === "ur" ? "اکاؤنٹ" : "Account") : (locale === "ur" ? "لاگ اِن" : "Sign In")}</span>
-        </button>
-      </nav>
+      {/* Global mobile navigation dock is mounted persistently in RootLayout */}
     </div>
   );
 }

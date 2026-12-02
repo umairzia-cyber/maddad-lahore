@@ -10,3 +10,5 @@ storage-private
 next-env.d.ts
 
 .vercel
+mobile/.expo
+mobile/dist

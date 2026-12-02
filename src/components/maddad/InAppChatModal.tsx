@@ -1,22 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   IconCheck,
   IconLock,
   IconSend,
   IconShieldCheck,
-  IconUser,
-  IconWrench,
-  IconX,
-  IconClock,
-  IconAlertCircle,
-  IconArrowRight,
 } from "../icons";
-import { Dialog, fmtDate, fmtDateTime, pkr } from "./shared";
+import { Dialog, pkr } from "./shared";
 import { useI18n } from "./I18nContext";
 import { getJobMessagesAction, sendJobMessageAction, ChatMessageDto } from "@/app/actions";
-import type { AppUser, PublicJobItem } from "./types";
+import type { AppUser } from "./types";
 
 interface InAppChatModalProps {
   open: boolean;
@@ -25,6 +19,7 @@ interface InAppChatModalProps {
   jobTitle: string;
   area: string;
   isCustomer: boolean;
+  counterpartWorkerId?: string | null;
   counterpartName?: string;
   counterpartSubtitle?: string;
   quotedAmount?: number | null;
@@ -39,6 +34,7 @@ export function InAppChatModal({
   jobTitle,
   area,
   isCustomer,
+  counterpartWorkerId,
   counterpartName,
   counterpartSubtitle,
   quotedAmount,
@@ -54,50 +50,66 @@ export function InAppChatModal({
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Quick reply suggestions for speedy communication
   const customerQuickReplies = [
-    locale === "ur" ? "کیا اس میں سامان شامل ہے یا صرف مزدوری؟" : "Does this quote include parts or labour only?",
-    locale === "ur" ? "کیا آپ جلدی پہنچ سکتے ہیں؟" : "Can you arrive earlier?",
-    locale === "ur" ? "کتنے منٹ میں پہنچ سکتے ہیں؟" : "How many minutes until you can arrive?",
-    locale === "ur" ? "ریٹ میں کچھ رعایت ہو سکتی ہے؟" : "Is there any room for discount on this rate?",
+    locale === "ur" ? "کیا اس ریٹ میں تمام تفصیلات شامل ہیں؟" : "What is included in this quote?",
+    locale === "ur" ? "کیا آپ جلدی یا کسی اور وقت آ سکتے ہیں؟" : "Are you available earlier or on another slot?",
+    locale === "ur" ? "آپ کتنی دیر میں پہنچ سکتے ہیں؟" : "How soon can you arrive / start?",
+    locale === "ur" ? "ریٹ میں کچھ رعایت ہو سکتی ہے؟" : "Is there any flexibility on this rate?",
   ];
 
   const workerQuickReplies = [
-    locale === "ur" ? "جی، میرے پاس سارے اوزار اور میٹر موجود ہے۔" : "Yes, all tools and test equipment are ready.",
-    locale === "ur" ? "میں اگلے 30 منٹ میں پہنچ سکتا ہوں۔" : "I can arrive within 30 minutes.",
-    locale === "ur" ? "سامان کے پیسے رسید کے مطابق الگ ہوں گے۔" : "Parts cost will be separate per market receipt.",
-    locale === "ur" ? "میں آپ کے علاقے کے قریب ہی ہوں۔" : "I am already nearby in your neighborhood.",
+    locale === "ur" ? "جی بالکل، میں مکمل تیاری کے ساتھ دستیاب ہوں۔" : "Yes, I am available and ready to help.",
+    locale === "ur" ? "میں اگلے 30 سے 45 منٹ میں پہنچ سکتا/سکتی ہوں۔" : "I can arrive within 30–45 minutes.",
+    locale === "ur" ? "کسی اضافی سامان کی صورت میں پہلے بتا دیا جائے گا۔" : "Any extra materials will be confirmed upfront.",
+    locale === "ur" ? "میں آپ کے علاقے کے قریب ہی ہوں۔" : "I am already nearby in your Lahore area.",
   ];
 
   const quickReplies = isCustomer ? customerQuickReplies : workerQuickReplies;
 
-  // Fetch messages on open
+  const refreshMessages = useCallback(
+    async (showLoader = false) => {
+      if (!jobId) return;
+      if (showLoader) setLoading(true);
+      try {
+        const data = await getJobMessagesAction(jobId, counterpartWorkerId);
+        setMessages(data || []);
+      } catch (err: unknown) {
+        if (showLoader) {
+          setError(err instanceof Error ? err.message : "Failed to load chat history.");
+        }
+      } finally {
+        if (showLoader) setLoading(false);
+      }
+    },
+    [jobId, counterpartWorkerId],
+  );
+
+  // Initial fetch + live 4s visibility-aware sync + SSE job-update listener
   useEffect(() => {
     if (!open || !jobId) return;
-
-    let active = true;
-    setLoading(true);
     setError(null);
+    void refreshMessages(true);
 
-    getJobMessagesAction(jobId)
-      .then((data) => {
-        if (active) {
-          setMessages(data || []);
-        }
-      })
-      .catch((err) => {
-        if (active) setError(err?.message || "Failed to load chat history.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const onJobUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ jobId?: string }>).detail;
+      if (!detail?.jobId || detail.jobId === jobId) {
+        void refreshMessages(false);
+      }
+    };
+    window.addEventListener("maddad:job-update", onJobUpdate);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshMessages(false);
+      }
+    }, 4500);
 
     return () => {
-      active = false;
+      window.removeEventListener("maddad:job-update", onJobUpdate);
+      clearInterval(interval);
     };
-  }, [open, jobId]);
+  }, [open, jobId, refreshMessages]);
 
-  // Auto scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -113,12 +125,11 @@ export function InAppChatModal({
     setSending(true);
     setError(null);
 
-    // Optimistic message
     const tempId = `temp-${Date.now()}`;
     const myRole = isCustomer ? "customer" : "worker";
     const myName = isCustomer
       ? `You (${area})`
-      : (user?.display_name?.replace(/^\[DEMO\]\s*/, "") || "You (Technician)");
+      : user?.display_name?.replace(/^\[DEMO\]\s*/, "") || "You (Provider)";
 
     const optimisticMsg: ChatMessageDto = {
       id: tempId,
@@ -134,76 +145,56 @@ export function InAppChatModal({
     setInputText("");
 
     try {
-      const res = await sendJobMessageAction(jobId, text);
+      const res = await sendJobMessageAction(jobId, text, counterpartWorkerId);
       if (res?.error) {
         setError(res.error);
-        // Remove optimistic message if error
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
       } else if (res?.message) {
-        // Replace temp with saved message
-        setMessages((prev) =>
-          prev.map((m) => (m.id === tempId ? res.message! : m))
-        );
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? res.message! : m)));
       }
-    } catch (err: any) {
-      setError(err?.message || "Could not send message.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not send message.");
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
     } finally {
       setSending(false);
     }
   };
 
-  const resolvedCounterpartTitle = counterpartName || (isCustomer ? "Verified Local Technician" : `Customer (${area})`);
-  const resolvedCounterpartSub = counterpartSubtitle || (isCustomer ? "Independent craftsman in Lahore" : "Homeowner in Lahore");
+  const resolvedCounterpartTitle = counterpartName || (isCustomer ? "Local Service Provider" : `Client (${area})`);
+  const resolvedCounterpartSub = counterpartSubtitle || (isCustomer ? "Independent provider in Lahore" : "Client in Lahore");
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
       title={
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: "50%",
-              background: "var(--violet-soft)",
-              color: "var(--violet-500)",
-              display: "grid",
-              placeItems: "center",
-              fontSize: "0.9rem",
-            }}
-          >
-            💬
+        <div>
+          <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
+            {resolvedCounterpartTitle}
           </div>
-          <div>
-            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
-              {resolvedCounterpartTitle}
-            </div>
-            <div style={{ fontSize: "0.75rem", color: "var(--text-3)", fontWeight: 500 }}>
-              {resolvedCounterpartSub}
-            </div>
+          <div style={{ fontSize: "0.75rem", color: "var(--text-3)", fontWeight: 500 }}>
+            {resolvedCounterpartSub}
           </div>
         </div>
       }
       eyebrow={
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--violet-400)" }}>
-          <IconLock size={12} />
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-            {locale === "ur" ? "محفوظ ان-ایپ پرائیویٹ چیٹ (پوشیدہ نمبرز)" : "Masked Phone In-App Chat"}
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--emerald-700)" }}>
+          <IconLock size={12} aria-hidden="true" />
+          <span style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            {locale === "ur" ? "محفوظ ان-ایپ پرائیویٹ چیٹ" : "1:1 Private Masked Chat"}
           </span>
         </div>
       }
     >
-      <div style={{ display: "flex", flexDirection: "column", height: "540px", maxHeight: "75vh" }}>
-        {/* Top Privacy & Context Bar */}
+      <div style={{ display: "flex", flexDirection: "column", height: "520px", maxHeight: "74vh" }}>
+        {/* Context Bar */}
         <div
           style={{
             padding: "10px 14px",
-            background: "var(--graphite-2)",
+            background: "var(--graphite-1)",
             borderRadius: "var(--r-sm)",
-            border: "1px solid var(--line-soft)",
-            marginBottom: 12,
+            border: "1px solid var(--line)",
+            marginBottom: 10,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -211,22 +202,17 @@ export function InAppChatModal({
             gap: 10,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.8rem", color: "var(--text-2)" }}>
-            <IconShieldCheck size={16} style={{ color: "var(--violet-400)", flexShrink: 0 }} />
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.82rem", color: "var(--text-2)" }}>
+            <IconShieldCheck size={16} style={{ color: "var(--emerald-600)", flexShrink: 0 }} aria-hidden="true" />
             <span>
               <strong>{jobTitle}</strong> · {area}
-              {quotedAmount ? ` · Quote: ${pkr(quotedAmount)}` : ""}
+              {quotedAmount ? ` · ${pkr(quotedAmount)}` : ""}
             </span>
           </div>
 
           {isCustomer && onAcceptQuote && (
-            <button
-              type="button"
-              onClick={onAcceptQuote}
-              className="btn btn-primary btn-sm"
-              style={{ fontSize: "0.78rem", padding: "5px 12px" }}
-            >
-              <IconCheck size={13} />
+            <button type="button" onClick={onAcceptQuote} className="btn btn-primary btn-sm">
+              <IconCheck size={14} aria-hidden="true" />
               <span>{locale === "ur" ? "کوٹیشن قبول کریں" : "Accept & Hire"}</span>
             </button>
           )}
@@ -238,56 +224,45 @@ export function InAppChatModal({
           style={{
             flex: 1,
             overflowY: "auto",
-            padding: "10px 6px",
+            padding: "12px",
             display: "flex",
             flexDirection: "column",
             gap: 12,
-            background: "rgba(0,0,0,0.2)",
+            background: "var(--ink-1)",
             borderRadius: "var(--r-sm)",
-            border: "1px solid var(--line-soft)",
+            border: "1px solid var(--line)",
           }}
         >
-          {/* Welcome Banner */}
-          <div
-            style={{
-              padding: "10px 12px",
-              background: "rgba(139, 92, 246, 0.08)",
-              border: "1px dashed var(--violet-line)",
-              borderRadius: "var(--r-sm)",
-              fontSize: "0.78rem",
-              color: "var(--violet-300)",
-              textAlign: "center",
-              lineHeight: 1.5,
-            }}
-          >
-            🛡️ <strong>{locale === "ur" ? "مکمل رازداری:" : "Privacy-First Conversation:"}</strong>{" "}
-            {locale === "ur"
-              ? "دونوں طرف کے موبائل نمبرز اور گھر کا پتہ پوشیدہ ہیں۔ ریٹ، سامان اور وقت طے کریں۔ کوٹیشن قبول کرنے پر براہ راست واٹس ایپ کنیکٹ ان لاک ہوگا۔"
-              : "Phone numbers and street addresses remain strictly masked. Use this chat to confirm scope, parts, and timing. Direct WhatsApp unlocks upon mutual acceptance."}
+          <div className="notice notice-privacy" style={{ fontSize: "0.78rem" }}>
+            <IconLock size={14} aria-hidden="true" />
+            <span>
+              <strong>{locale === "ur" ? "مکمل رازداری:" : "Privacy Protected:"}</strong>{" "}
+              {locale === "ur"
+                ? "فون نمبرز اور گھر کا پتہ پوشیدہ ہیں۔ ریٹ، سامان اور وقت طے کریں — رابطہ صرف ہائر کرنے پر کھلے گا۔"
+                : "Phone numbers and street addresses stay masked automatically until you hire."}
+            </span>
           </div>
 
           {loading ? (
             <div style={{ textAlign: "center", padding: 24, color: "var(--text-3)", fontSize: "0.85rem" }}>
-              Loading chat messages...
+              {locale === "ur" ? "پیغامات لوڈ ہو رہے ہیں..." : "Loading conversation…"}
             </div>
           ) : messages.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "30px 16px", color: "var(--text-3)" }}>
-              <div style={{ fontSize: "1.8rem", marginBottom: 6 }}>💬</div>
-              <div style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--text)" }}>
+            <div style={{ textAlign: "center", padding: "28px 16px", color: "var(--text-3)" }}>
+              <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "var(--text)" }}>
                 {locale === "ur" ? "گفتگو شروع کریں" : "Start the conversation"}
               </div>
-              <div style={{ fontSize: "0.8rem", marginTop: 4 }}>
+              <div style={{ fontSize: "0.82rem", marginTop: 4 }}>
                 {locale === "ur"
                   ? "کوٹیشن کے متعلق کوئی بھی سوال یا وضاحت یہاں پوچھیں۔"
-                  : "Send a message to discuss repair requirements, arrival time, or pricing."}
+                  : "Ask about timing, details, or what is included."}
               </div>
             </div>
           ) : (
             messages.map((m) => {
-              const isMe =
-                (isCustomer && m.sender_role === "customer") ||
-                (!isCustomer && m.sender_role === "worker") ||
-                (user && m.sender_id === user.id);
+              const isMe = user
+                ? m.sender_id === user.id
+                : (isCustomer && m.sender_role === "customer") || (!isCustomer && m.sender_role === "worker");
 
               return (
                 <div
@@ -300,37 +275,19 @@ export function InAppChatModal({
                     alignSelf: isMe ? "flex-end" : "flex-start",
                   }}
                 >
-                  <div
-                    style={{
-                      fontSize: "0.72rem",
-                      color: "var(--text-3)",
-                      marginBottom: 3,
-                      paddingInline: 4,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <span>{m.sender_name}</span>
-                    <span>·</span>
-                    <span>
-                      {new Date(m.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                  <div style={{ fontSize: "0.72rem", color: "var(--text-3)", marginBottom: 3, paddingInline: 4 }}>
+                    {m.sender_name} · {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </div>
-
                   <div
+                    dir="auto"
                     style={{
                       padding: "10px 14px",
-                      borderRadius: isMe ? "14px 14px 2px 14px" : "14px 14px 14px 2px",
-                      background: isMe ? "var(--violet-600)" : "var(--graphite-2)",
+                      borderRadius: isMe ? "14px 14px 3px 14px" : "14px 14px 14px 3px",
+                      background: isMe ? "var(--emerald-700)" : "var(--graphite-2)",
                       color: isMe ? "#ffffff" : "var(--text)",
                       border: isMe ? "none" : "1px solid var(--line)",
                       fontSize: "0.9rem",
                       lineHeight: 1.5,
-                      boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
                       whiteSpace: "pre-wrap",
                       wordBreak: "break-word",
                     }}
@@ -343,59 +300,18 @@ export function InAppChatModal({
           )}
         </div>
 
-        {/* Error notification */}
-        {error && (
-          <div
-            style={{
-              padding: "8px 12px",
-              background: "rgba(239, 68, 68, 0.12)",
-              border: "1px solid var(--bad)",
-              borderRadius: "var(--r-sm)",
-              color: "var(--bad)",
-              fontSize: "0.8rem",
-              marginTop: 6,
-            }}
-          >
-            {error}
-          </div>
-        )}
+        {error && <div className="msg msg-error" style={{ marginTop: 8 }}>{error}</div>}
 
-        {/* Quick Suggestion Pills */}
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            overflowX: "auto",
-            paddingTop: 8,
-            paddingBottom: 4,
-            scrollbarWidth: "none",
-          }}
-        >
+        {/* Quick Reply Pills */}
+        <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingTop: 8, paddingBottom: 4, scrollbarWidth: "none" }}>
           {quickReplies.map((qr, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => handleSend(qr)}
               disabled={sending}
-              style={{
-                background: "var(--graphite-2)",
-                border: "1px solid var(--line-soft)",
-                borderRadius: "var(--r-pill)",
-                padding: "4px 10px",
-                fontSize: "0.74rem",
-                color: "var(--text-2)",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "var(--violet-500)";
-                e.currentTarget.style.color = "var(--text)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "var(--line-soft)";
-                e.currentTarget.style.color = "var(--text-2)";
-              }}
+              className="problem-chip-btn"
+              style={{ minHeight: 32, padding: "4px 12px", fontSize: "0.76rem", whiteSpace: "nowrap" }}
             >
               {qr}
             </button>
@@ -408,42 +324,20 @@ export function InAppChatModal({
             e.preventDefault();
             handleSend();
           }}
-          style={{
-            display: "flex",
-            gap: 8,
-            marginTop: 8,
-            alignItems: "center",
-          }}
+          style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}
         >
           <input
             type="text"
-            placeholder={
-              locale === "ur"
-                ? "پیغام لکھیں (فون نمبر پوشیدہ رہتا ہے)..."
-                : "Type your message (phone numbers stay masked)..."
-            }
+            dir="auto"
+            placeholder={locale === "ur" ? "پیغام لکھیں (فون نمبر پوشیدہ رہتا ہے)..." : "Type a message (phone numbers stay masked)…"}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             disabled={sending}
-            style={{
-              flex: 1,
-              padding: "10px 14px",
-              borderRadius: "var(--r-sm)",
-              border: "1px solid var(--line)",
-              background: "var(--graphite-2)",
-              color: "var(--text)",
-              fontSize: "0.9rem",
-            }}
+            style={{ flex: 1 }}
           />
-
-          <button
-            type="submit"
-            disabled={sending || !inputText.trim()}
-            className="btn btn-primary btn-sm"
-            style={{ padding: "10px 16px", display: "inline-flex", alignItems: "center", gap: 6 }}
-          >
-            <IconSend size={15} />
-            <span>{sending ? "..." : locale === "ur" ? "بھیجیں" : "Send"}</span>
+          <button type="submit" disabled={sending || !inputText.trim()} className="btn btn-primary btn-sm">
+            <IconSend size={15} aria-hidden="true" />
+            <span>{sending ? "…" : locale === "ur" ? "بھیجیں" : "Send"}</span>
           </button>
         </form>
       </div>

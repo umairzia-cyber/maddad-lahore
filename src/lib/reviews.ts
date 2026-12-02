@@ -69,6 +69,10 @@ export async function createReport(user: SessionUser, form: FormData): Promise<v
     return;
   }
 
+  if (!/^[0-9a-f-]{36}$/i.test(v.targetId)) {
+    throw new AppError("We couldn't find what you're reporting.");
+  }
+
   const table = { user: "users", job: "jobs", bid: "bids", review: "reviews", booking: "bookings" }[v.targetType];
   const exists = await one(`SELECT 1 FROM ${table} WHERE id=$1`, [v.targetId]); // table is from a fixed map, never user text
   if (!exists) throw new AppError("We couldn't find what you're reporting.");

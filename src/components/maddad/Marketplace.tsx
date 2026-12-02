@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import {
   IconArrowRight,
@@ -36,8 +35,8 @@ import {
   IconChevronLeft,
   IconChevronRight,
 } from "../icons";
-import { submitBidAction, submitInquiryAction, getCustomerBidsAction } from "@/app/actions";
-import type { AppUser, AreaOption, PublicJobItem } from "./types";
+import { submitBidAction, submitInquiryAction, getCustomerBidsAction, getUnreadChatCountsAction } from "@/app/actions";
+import type { AppUser, AreaOption, CategoryOption, PublicJobItem } from "./types";
 import type { BidCard } from "@/lib/bids";
 import {
   DemoBadge,
@@ -51,7 +50,6 @@ import {
   pkr,
 } from "./shared";
 import { useI18n } from "./I18nContext";
-import { ReportModal } from "./ReportModal";
 import { InAppChatModal } from "./InAppChatModal";
 import { HireModal } from "./HireModal";
 import {
@@ -60,19 +58,28 @@ import {
   VerifiedProviderCard,
 } from "./TechnicianRateCards";
 
-export function CategoryIcon({ slug, size = 18 }: { slug: string; size?: number }) {
+export function categoryEmoji(slug: string): string {
   const s = slug.toLowerCase();
-  if (s.includes("beauty") || s.includes("salon") || s.includes("mehndi")) return <span style={{ fontSize: size }}>💅</span>;
-  if (s.includes("maid") || s.includes("care") || s.includes("clean")) return <span style={{ fontSize: size }}>🧹</span>;
-  if (s.includes("plumb")) return <IconWrench size={size} aria-hidden="true" />;
-  if (s.includes("electr")) return <IconZap size={size} aria-hidden="true" />;
-  if (s.includes("appliance") || s.includes("ac")) return <IconZap size={size} aria-hidden="true" />;
-  if (s.includes("carpent") || s.includes("wood")) return <IconWrench size={size} aria-hidden="true" />;
-  if (s.includes("paint") || s.includes("renov")) return <IconHome size={size} aria-hidden="true" />;
-  if (s.includes("repair") || s.includes("home")) return <IconWrench size={size} aria-hidden="true" />;
-  if (s.includes("tutor") || s.includes("edu")) return <IconGraduationCap size={size} aria-hidden="true" />;
-  if (s.includes("job") || s.includes("hir") || s.includes("work")) return <IconBriefcase size={size} aria-hidden="true" />;
-  return <IconWrench size={size} aria-hidden="true" />;
+  if (s.includes("beauty") || s.includes("salon") || s.includes("mehndi")) return "💄";
+  if (s.includes("maid") || s.includes("care") || s.includes("clean")) return "🧹";
+  if (s.includes("tailor") || s.includes("darzi") || s.includes("stitch")) return "🪡";
+  if (s.includes("tutor") || s.includes("edu")) return "📚";
+  if (s.includes("mov") || s.includes("shift") || s.includes("deliver")) return "🚚";
+  if (s.includes("event") || s.includes("cater") || s.includes("photo")) return "🎉";
+  if (s.includes("appliance") || s.includes("ac")) return "❄️";
+  if (s.includes("plumb")) return "🚿";
+  if (s.includes("electr")) return "⚡";
+  if (s.includes("carpent") || s.includes("wood")) return "🪚";
+  if (s.includes("paint") || s.includes("renov")) return "🎨";
+  if (s.includes("repair") || s.includes("home")) return "🛠️";
+  if (s.includes("auto") || s.includes("car") || s.includes("bike") || s.includes("mech")) return "🚗";
+  if (s.includes("digital") || s.includes("tech") || s.includes("it")) return "💻";
+  if (s.includes("job") || s.includes("hir") || s.includes("work")) return "💼";
+  return "✨";
+}
+
+export function CategoryIcon({ slug, size = 18 }: { slug: string; size?: number }) {
+  return <span style={{ fontSize: size, lineHeight: 1 }} aria-hidden="true">{categoryEmoji(slug)}</span>;
 }
 
 export function ListingTypePill({ type }: { type?: string | null }) {
@@ -80,8 +87,8 @@ export function ListingTypePill({ type }: { type?: string | null }) {
   if (t === "service_offer") {
     return (
       <span className="pill pill-ok" style={{ fontWeight: 700, fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
-        <IconWrench size={12} aria-hidden="true" />
-        <span>Service Offer</span>
+        <IconCheck size={12} aria-hidden="true" />
+        <span>Service Offered</span>
       </span>
     );
   }
@@ -89,14 +96,14 @@ export function ListingTypePill({ type }: { type?: string | null }) {
     return (
       <span className="pill pill-violet" style={{ fontWeight: 700, fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
         <IconBriefcase size={12} aria-hidden="true" />
-        <span>Skilled Job / Gig</span>
+        <span>Local Job / Gig</span>
       </span>
     );
   }
   return (
     <span className="pill" style={{ fontWeight: 700, fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
-      <IconZap size={12} aria-hidden="true" />
-      <span>Service Needed</span>
+      <IconTag size={12} aria-hidden="true" />
+      <span>Help Needed</span>
     </span>
   );
 }
@@ -105,8 +112,11 @@ export function PriceBadge({ job }: { job: PublicJobItem }) {
   if (job.price && job.price > 0) {
     const isNegotiable = job.pricing_model === "negotiable";
     return (
-      <span className="badge-price" style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--violet-700)" }}>
-        {pkr(job.price)} {isNegotiable && <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--text-3)" }}>(Negotiable)</span>}
+      <span className="badge-price budget" style={{ fontWeight: 700, fontSize: "0.95rem" }}>
+        {pkr(job.price)}{" "}
+        {isNegotiable && (
+          <span style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--text-3)" }}>(Negotiable)</span>
+        )}
       </span>
     );
   }
@@ -118,7 +128,7 @@ export function PriceBadge({ job }: { job: PublicJobItem }) {
     );
   }
   if (job.pricing_model === "quote_requested") {
-    return <span className="pill" style={{ fontSize: "0.78rem" }}>Quotes Requested</span>;
+    return <span className="pill pill-status" style={{ fontSize: "0.78rem" }}>Quotes Requested</span>;
   }
   if (job.pricing_model === "contact_for_price") {
     return <span className="pill" style={{ fontSize: "0.78rem" }}>Contact for Price</span>;
@@ -131,6 +141,7 @@ export function PriceBadge({ job }: { job: PublicJobItem }) {
 /* ---------------------------------------------------------------- */
 export function Hero({
   user,
+  categories,
   realOpenCount,
   sampleCount,
   onPost,
@@ -139,6 +150,7 @@ export function Hero({
   onBrowseCategoryRateCards,
 }: {
   user: AppUser | null;
+  categories?: CategoryOption[];
   realOpenCount: number;
   sampleCount: number;
   onPost: (category?: any) => void;
@@ -147,12 +159,6 @@ export function Hero({
   onBrowseCategoryRateCards?: (categorySlug: string) => void;
 }) {
   const { locale } = useI18n();
-  const [selectedCategoryModal, setSelectedCategoryModal] = useState<{
-    slug: string;
-    en: string;
-    ur: string;
-    icon: string;
-  } | null>(null);
 
   const categoryScrollRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -164,8 +170,9 @@ export function Hero({
     const el = categoryScrollRef.current;
     if (!el) return;
     const delta = 280;
+    const sign = direction === "left" ? -1 : 1;
     el.scrollBy({
-      left: direction === "left" ? -delta : delta,
+      left: sign * delta,
       behavior: "smooth",
     });
   };
@@ -200,16 +207,84 @@ export function Hero({
     setIsDragging(false);
   };
 
-  const curatedCategories = [
-    { slug: "electrical", en: "Electrical & Wiring", ur: "الیکٹریکل و وائرنگ", icon: "⚡" },
-    { slug: "plumbing", en: "Plumbing & Sanitary", ur: "پلمبنگ و سینیٹری", icon: "🚿" },
-    { slug: "appliances", en: "AC & Appliances", ur: "اے سی و ہوم اپلائنسز", icon: "❄️" },
-    { slug: "beauty-salon", en: "Home Salon & Mehndi", ur: "ہوم سیلون و مہندی", icon: "💄" },
-    { slug: "home-care", en: "Maids & Deep Cleaning", ur: "صفائی و گھریلو ملازمہ", icon: "🧹" },
-    { slug: "home-repairs", en: "Home Repairs & Handyman", ur: "گھریلو مرمت و ہینڈی مین", icon: "🛠️" },
-    { slug: "carpentry", en: "Carpentry & Woodwork", ur: "کارپینٹری و فرنیچر مرمت", icon: "🪚" },
+  const fallbackCategories = [
+    { slug: "beauty-salon", en: "Home Salon, Mehndi & Makeup", ur: "ہوم سیلون، مہندی و میک اپ", icon: "💄" },
+    { slug: "home-care", en: "Maids, Cleaning & Home Help", ur: "ملازمہ، صفائی و گھریلو مدد", icon: "🧹" },
+    { slug: "tailoring", en: "Tailoring & Stitching (Darzi)", ur: "درزی و سلائی کڑھائی", icon: "🪡" },
+    { slug: "education", en: "Tutoring & Home Tuition", ur: "ٹیوشن، قرآن و تعلیم", icon: "📚" },
+    { slug: "moving-delivery", en: "Moving, Shifting & Delivery", ur: "شفٹنگ، لوڈر و ڈلیوری", icon: "🚚" },
+    { slug: "events-catering", en: "Events, Catering & Photography", ur: "ایونٹس، کیٹرنگ و فوٹوگرافی", icon: "🎉" },
+    { slug: "appliances", en: "AC, Fridge & Appliances", ur: "اے سی، فریج و اپلائنسز", icon: "❄️" },
+    { slug: "plumbing", en: "Plumbing", ur: "پلمبنگ و سینیٹری", icon: "🚿" },
+    { slug: "electrical", en: "Electrical", ur: "الیکٹریکل و یو پی ایس", icon: "⚡" },
+    { slug: "carpentry", en: "Carpentry & Furniture", ur: "کارپینٹری و فرنیچر", icon: "🪚" },
     { slug: "painting", en: "Painting & Renovation", ur: "پینٹنگ و تزئین", icon: "🎨" },
-    { slug: "jobs-work", en: "Skilled Gigs & Jobs", ur: "ہنر مند کام و جابز", icon: "👔" },
+    { slug: "home-repairs", en: "Home Repairs & Handyman", ur: "گھریلو مرمت و ہینڈی مین", icon: "🛠️" },
+    { slug: "auto-mechanics", en: "Car & Bike Services", ur: "کار واش و مکینک سروس", icon: "🚗" },
+    { slug: "digital-tech", en: "IT, Design & Digital Help", ur: "کمپیوٹر، ڈیزائن و آئی ٹی", icon: "💻" },
+    { slug: "jobs-work", en: "Local Jobs, Staff & Gigs", ur: "مقامی ملازمتیں، ڈرائیور و گگز", icon: "💼" },
+    { slug: "other-services", en: "General Help & Other", ur: "دیگر مقامی سروسز و مدد", icon: "✨" },
+  ];
+
+  const curatedCategories =
+    categories && categories.length > 0
+      ? categories.map((c) => ({
+          slug: c.slug,
+          en: c.name,
+          ur: c.name_ur || c.name,
+          icon: categoryEmoji(c.slug),
+        }))
+      : fallbackCategories;
+
+  const showcaseHighlights = [
+    {
+      slug: "beauty-salon",
+      icon: "💄",
+      en: "Mehndi & Home Salon",
+      ur: "مہندی و ہوم سیلون",
+      subEn: "Bridal, party makeup & doorstep parlour",
+      subUr: "مہندی، میک اپ اور گھر پر سیلون",
+    },
+    {
+      slug: "tailoring",
+      icon: "🪡",
+      en: "Darzi & Suit Stitching",
+      ur: "درزی و سلائی",
+      subEn: "Ladies & gents stitching, alterations",
+      subUr: "لیڈیز و جینٹس سلائی اور آلٹریشن",
+    },
+    {
+      slug: "education",
+      icon: "📚",
+      en: "Home & Quran Tuition",
+      ur: "ہوم و قرآن ٹیوشن",
+      subEn: "O/A-Levels, Matric/FSc, Qari & IELTS",
+      subUr: "او/اے لیولز، میٹرک اور قرآن ٹیوٹر",
+    },
+    {
+      slug: "home-care",
+      icon: "🧹",
+      en: "Maids & Deep Cleaning",
+      ur: "ملازمہ و صفائی",
+      subEn: "House help, cooks, sofa & tank wash",
+      subUr: "گھریلو صفائی، باورچی اور ٹینکی واش",
+    },
+    {
+      slug: "moving-delivery",
+      icon: "🚚",
+      en: "Shifting & Suzuki Loader",
+      ur: "شفٹنگ و لوڈر",
+      subEn: "House shifting, Shezore, helpers & delivery",
+      subUr: "گھر شفٹنگ، سوزوکی، شہزور اور ڈلیوری",
+    },
+    {
+      slug: "events-catering",
+      icon: "🎉",
+      en: "Events, Repairs & Gigs",
+      ur: "ایونٹس، مرمت و گگز",
+      subEn: "Daig/catering, AC, car wash, IT & more",
+      subUr: "کیٹرنگ، اے سی، کار واش، آئی ٹی اور مزید",
+    },
   ];
 
   return (
@@ -221,7 +296,7 @@ export function Hero({
             className="hero-eyebrow"
             style={locale === "ur" ? { letterSpacing: "normal", lineHeight: 1.6, paddingBottom: 2 } : undefined}
           >
-            {locale === "ur" ? "لاہور لوکل سروسز مارکیٹ پلیس" : "Lahore Local Services Marketplace"}
+            {locale === "ur" ? "لاہور کی اوپن لوکل سروسز مارکیٹ پلیس" : "Lahore's Open Local Marketplace · Everything in One Place"}
           </span>
 
           <h1
@@ -232,24 +307,18 @@ export function Hero({
                 ? {
                     fontFamily: "var(--font-urdu)",
                     fontWeight: 750,
-                    lineHeight: 1.35,
+                    lineHeight: 1.4,
                     letterSpacing: "normal",
-                    paddingBottom: 12,
-                    paddingTop: 4,
-                    marginBottom: 10,
-                    overflow: "visible",
-                    color: "#FFFFFF",
-                    background: "none",
-                    WebkitBackgroundClip: "unset",
-                    backgroundClip: "unset",
-                    display: "block",
+                    paddingBottom: 8,
+                    marginBottom: 8,
+                    color: "var(--text)",
                   }
                 : undefined
             }
           >
             {locale === "ur"
-              ? "لاہور میں ماہر پلمبر، الیکٹریشن یا کسی سروس کی ضرورت ہے؟"
-              : "Need a repair, technician, or trusted service in Lahore?"}
+              ? "لاہور میں کسی بھی کام یا سروس کی ضرورت ہے؟"
+              : "Need local help in Lahore? Find anyone, for anything."}
           </h1>
 
           {!compact && (
@@ -266,8 +335,8 @@ export function Hero({
               }
             >
               {locale === "ur"
-                ? "چند منٹوں میں سروس کی درخواست دیں: گھریلو مرمت کروائیں، پلمبر، الیکٹریشن یا اے سی ٹیکنیشن بلوائیں، یا اپنی سروس پیش کر کے لاہور میں کام حاصل کریں — بغیر کسی کمیشن کے۔"
-                : "Request home repairs, hire independent technicians and service providers, or find skilled work across 20+ Lahore neighbourhoods with zero commission."}
+                ? "مہندی اور ہوم سیلون، گھریلو صفائی، درزی، ٹیوشن، گھر شفٹنگ، ایونٹس، مرمت یا کوئی بھی مقامی کام — مفت پوسٹ کریں اور لاہور کے 20 سے زائد علاقوں میں قریبی سروس فراہم کنندگان سے براہ راست ریٹ حاصل کریں۔"
+                : "From home salon, mehndi, maids, darzi, and tuition to house shifting, events, car care, repairs, and local gigs — post free and compare private quotes across 20+ Lahore neighbourhoods with 0% commission."}
             </p>
           )}
 
@@ -277,17 +346,18 @@ export function Hero({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
               gap: 14,
-              margin: "20px 0 14px",
+              margin: "16px 0 12px",
+              width: "100%",
             }}
           >
-            {/* OPTION 1: REVERSE AUCTION */}
+            {/* OPTION 1: POST REQUEST & COMPARE QUOTES */}
             <div
               style={{
-                padding: "16px 18px",
+                padding: "18px",
                 borderRadius: "var(--r-md)",
-                background: "var(--graphite-1)",
-                border: "1px solid var(--violet-line)",
-                boxShadow: "0 4px 16px rgba(0, 0, 0, 0.4)",
+                background: "var(--graphite-2)",
+                border: "1px solid var(--emerald-line)",
+                boxShadow: "var(--sh-2)",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
@@ -296,18 +366,17 @@ export function Hero({
             >
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: "1.25rem" }}>⚡</span>
-                  <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--violet-300)", letterSpacing: "0.08em" }}>
-                    {locale === "ur" ? "آپشن 1: بولیاں لیں" : "Option 1: Reverse Auction"}
+                  <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--emerald-700)", letterSpacing: "0.06em" }}>
+                    {locale === "ur" ? "مدد چاہیے · بالکل مفت" : "Need Help · Free to Post"}
                   </span>
                 </div>
-                <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "#FFFFFF" }}>
-                  {locale === "ur" ? "مسئلہ پوسٹ کریں اور بولیاں لیں" : "Post a Problem & Get Bids"}
+                <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
+                  {locale === "ur" ? "اپنی ضرورت پوسٹ کریں اور ریٹس لیں" : "Post What You Need & Compare Quotes"}
                 </h3>
-                <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-2)", lineHeight: locale === "ur" ? 1.65 : 1.4, paddingBottom: locale === "ur" ? 2 : 0 }}>
+                <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
                   {locale === "ur"
-                    ? "لیکیج یا فالٹ؟ 30 سیکنڈ میں پوسٹ کریں۔ مقامی کاریگر اپنی مسابقتی قیمتیں پیش کریں گے۔"
-                    : "Got a leak or fault? Post in 30 seconds. Technicians in your radius bid competitive labour prices."}
+                    ? "مہندی، درزی، ٹیوشن، صفائی، شفٹنگ یا مرمت؟ 30 سیکنڈ میں پوسٹ کریں اور قریبی لوگوں سے براہ راست ریٹس حاصل کریں۔"
+                    : "Need a mehndi artist, darzi, tutor, maid, loader, or repair? Post in 30 seconds and compare private quotes from nearby providers."}
                 </p>
               </div>
 
@@ -315,21 +384,21 @@ export function Hero({
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => onPost()}
-                style={{ width: "100%", justifyContent: "center", fontWeight: 800, padding: "8px 12px" }}
+                style={{ width: "100%", justifyContent: "center" }}
               >
                 <IconPlus size={16} aria-hidden="true" />
-                <span>{locale === "ur" ? "مسئلہ پوسٹ کریں (مفت)" : "Post a Request (Get Bids)"}</span>
+                <span>{locale === "ur" ? "درخواست پوسٹ کریں (مفت)" : "Post a Request (Free)"}</span>
               </button>
             </div>
 
-            {/* OPTION 2: DIRECT RATE CARDS */}
+            {/* OPTION 2: OFFER SERVICES OR FIND LOCAL GIGS */}
             <div
               style={{
-                padding: "16px 18px",
+                padding: "18px",
                 borderRadius: "var(--r-md)",
-                background: "var(--graphite-1)",
-                border: "1px solid var(--line-strong)",
-                boxShadow: "0 4px 16px rgba(0, 0, 0, 0.4)",
+                background: "var(--graphite-2)",
+                border: "1px solid var(--line)",
+                boxShadow: "var(--sh-2)",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
@@ -338,47 +407,52 @@ export function Hero({
             >
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: "1.25rem" }}>👨‍🔧</span>
-                  <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--emerald-400)", letterSpacing: "0.08em" }}>
-                    {locale === "ur" ? "آپشن 2: فکس ریٹ کارڈز" : "Option 2: Direct Hire"}
+                  <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--warn)", letterSpacing: "0.06em" }}>
+                    {locale === "ur" ? "سروس فراہم کریں · لانچ آفر" : "Offer Services · Launch Offer"}
                   </span>
                 </div>
-                <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "#FFFFFF" }}>
-                  {locale === "ur" ? "کاریگروں کے ریٹ کارڈز دیکھیں" : "Browse Technicians & Rates"}
+                <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
+                  {locale === "ur" ? "لاہور میں اپنے ہنر سے کام حاصل کریں" : "Find Clients & Gigs Across Lahore"}
                 </h3>
-                <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-2)", lineHeight: locale === "ur" ? 1.65 : 1.4, paddingBottom: locale === "ur" ? 2 : 0 }}>
+                <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
                   {locale === "ur"
-                    ? "اے سی سروس، پنکھا فٹنگ، مہندی یا صفائی کا فکس ریٹ جانیں اور بغیر اشتہار دیے براہ راست رابطہ کریں۔"
-                    : "See transparent rate-cards for AC wash, fan fit, mehndi, or deep cleaning and hire directly."}
+                    ? "اپنی سروسز اور لاہور کے علاقے منتخب کریں، براہ راست کوٹیشن بھیجیں اور 100% کمائی خود رکھیں۔"
+                    : "Choose your categories and Lahore areas, reply directly to local requests, and keep 100% of what you earn."}
                 </p>
               </div>
 
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  const el = document.getElementById("providers-catalog");
-                  if (el) el.scrollIntoView({ behavior: "smooth" });
-                }}
-                style={{ width: "100%", justifyContent: "center", fontWeight: 700, padding: "8px 12px" }}
+                className="btn btn-sm"
+                onClick={onJoin}
+                style={{ width: "100%", justifyContent: "center" }}
               >
-                <span>{locale === "ur" ? "کاریگر و ریٹ کارڈز دیکھیں ↓" : "View Providers & Rates ↓"}</span>
+                <IconBriefcase size={15} aria-hidden="true" />
+                <span>
+                  {user?.is_worker
+                    ? locale === "ur"
+                      ? "سروس پورٹل کھولیں"
+                      : "Open Provider Portal"
+                    : locale === "ur"
+                    ? "اپنی سروس رجسٹر کریں"
+                    : "Offer Your Services"}
+                </span>
               </button>
             </div>
           </div>
 
-          {/* Quick Sub-Link for Technician Sign Up */}
-          <div style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+          {/* Quick Sub-Link for Provider Sign Up */}
+          <div style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span style={{ fontSize: "0.8rem", color: "var(--text-3)" }}>
-              {locale === "ur" ? "کیا آپ ہنر مند کاریگر ہیں؟" : "Are you a skilled technician or provider?"}
+              {locale === "ur" ? "کوئی بھی ہنر یا سروس پیش کرتے ہیں؟" : "Offer a skill, trade, tuition, or local service?"}
             </span>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={onJoin}
-              style={{ fontSize: "0.8rem", padding: "2px 6px", color: "var(--violet-300)", fontWeight: 700 }}
+              style={{ fontSize: "0.8rem", padding: "2px 6px", color: "var(--emerald-700)", fontWeight: 700 }}
             >
-              <span>{user?.is_worker ? (locale === "ur" ? "ٹیکنیشن پورٹل کھولیں →" : "Open Technician Portal →") : (locale === "ur" ? "سروس رجسٹر کریں →" : "Register as Provider →")}</span>
+              <span>{user?.is_worker ? (locale === "ur" ? "پرووائیڈر پورٹل کھولیں →" : "Open Provider Portal →") : (locale === "ur" ? "بطور سروس فراہم کنندہ شامل ہوں →" : "Register as a Provider →")}</span>
             </button>
           </div>
 
@@ -386,26 +460,77 @@ export function Hero({
             <span>
               {locale === "ur"
                 ? "مفت پوسٹنگ · ریٹس کا موازنہ · آپ کے گھر کا پتہ باہمی رضامندی تک خفیہ رہتا ہے"
-                : "Free to post · Compare quotes · Your street address stays private until you hire"}
+                : "Free to post · Compare private quotes · Your street address stays hidden until you hire"}
             </span>
           </div>
         </div>
 
-        {/* Right: Authentic Documentary Craftsman Photography */}
+        {/* Right: Everyday Lahore Multi-Category Community Board Showcase */}
         {!compact && (
-          <div className="hero-photo-frame">
-            <Image
-              src="/images/plumber-lahore.jpg"
-              alt="Experienced craftsman in Lahore"
-              width={600}
-              height={450}
-              priority
-              style={{ width: "100%", height: "auto", display: "block" }}
-            />
-            <div className="hero-photo-caption">
+          <div
+            className="hero-photo-frame"
+            style={{
+              background: "var(--graphite-2)",
+              padding: 18,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: 14,
+            }}
+          >
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8 }}>
+                <span style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--emerald-700)" }}>
+                  {locale === "ur" ? "لاہور میں ہر روزمرہ کی سروس" : "Popular Across Lahore"}
+                </span>
+                <span className="pill pill-ok" style={{ fontSize: "0.72rem" }}>
+                  {curatedCategories.length} {locale === "ur" ? "کیٹیگریز" : "Categories"}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                {showcaseHighlights.map((item) => (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    onClick={() => onPost(item.slug)}
+                    style={{
+                      textAlign: "start",
+                      padding: "12px 13px",
+                      borderRadius: "var(--r-sm)",
+                      background: "var(--graphite-1)",
+                      border: "1px solid var(--line)",
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 4,
+                      transition: "border-color 0.15s ease, transform 0.15s ease",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: "1.2rem" }} aria-hidden="true">{item.icon}</span>
+                      <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text)" }}>
+                        {locale === "ur" ? item.ur : item.en}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-3)", lineHeight: 1.35 }}>
+                      {locale === "ur" ? item.subUr : item.subEn}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="hero-photo-caption" style={{ borderRadius: "var(--r-sm)", borderTop: "1px solid var(--line-soft)", padding: "10px 12px" }}>
               {locale === "ur"
-                ? "لاہور کے 20 علاقوں میں مقامی سروسز: گلبرگ، ڈی ایچ اے، جوہر ٹاؤن، کینٹ، ماڈل ٹاؤن اور دیگر"
-                : "Serving homes across 20+ Lahore areas: Gulberg, DHA Defence, Johar Town, Cantt, Model Town & more."}
+                ? "لاہور کے 20 سے زائد علاقوں میں دستیاب: گلبرگ، ڈی ایچ اے، جوہر ٹاؤن، ماڈل ٹاؤن، بحریہ، کینٹ اور دیگر"
+                : "Active across 20+ Lahore areas: Gulberg, DHA, Johar Town, Model Town, Bahria Town, Cantt & more."}
             </div>
           </div>
         )}
@@ -514,7 +639,12 @@ export function Hero({
                   e.preventDefault();
                   return;
                 }
-                setSelectedCategoryModal(cat);
+                if (onBrowseCategoryRateCards) {
+                  onBrowseCategoryRateCards(cat.slug);
+                } else {
+                  const el = document.getElementById("marketplace-feed");
+                  if (el) el.scrollIntoView({ behavior: "smooth" });
+                }
               }}
               style={{
                 display: "inline-flex",
@@ -539,136 +669,6 @@ export function Hero({
           ))}
         </div>
       </div>
-
-      {/* Category Action Fork Dialog */}
-      {selectedCategoryModal && (
-        <Dialog
-          open={Boolean(selectedCategoryModal)}
-          onClose={() => setSelectedCategoryModal(null)}
-          title={
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: "1.5rem" }}>{selectedCategoryModal.icon}</span>
-              <span>{locale === "ur" ? selectedCategoryModal.ur : selectedCategoryModal.en}</span>
-            </div>
-          }
-          eyebrow={
-            <span className="pill pill-violet" style={{ fontSize: "0.74rem", fontWeight: 700 }}>
-              {locale === "ur" ? "لاہور لوکل سروسز" : "Lahore Local Services"}
-            </span>
-          }
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-2)", lineHeight: 1.5 }}>
-              {locale === "ur"
-                ? "آپ اس سروس کے لیے کس طرح کام کروانا چاہتے ہیں؟ اپنی سہولت کے مطابق منتخب کریں:"
-                : "How would you like to hire in Lahore? Choose the option that fits your needs best:"}
-            </p>
-
-            {/* Option 1: Direct Hire & Rate Cards */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                const slug = selectedCategoryModal.slug;
-                setSelectedCategoryModal(null);
-                if (onBrowseCategoryRateCards) {
-                  onBrowseCategoryRateCards(slug);
-                } else {
-                  const el = document.getElementById("providers-catalog");
-                  if (el) el.scrollIntoView({ behavior: "smooth" });
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  const slug = selectedCategoryModal.slug;
-                  setSelectedCategoryModal(null);
-                  if (onBrowseCategoryRateCards) onBrowseCategoryRateCards(slug);
-                }
-              }}
-              style={{
-                padding: "16px 18px",
-                borderRadius: "var(--r-md)",
-                background: "var(--graphite-2)",
-                border: "1px solid rgba(16, 185, 129, 0.4)",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: "1.3rem" }}>👨‍🔧</span>
-                  <span style={{ fontWeight: 800, fontSize: "1rem", color: "#FFFFFF" }}>
-                    {locale === "ur" ? "کاریگروں کے ریٹ کارڈز دیکھیں" : "Browse Verified Ustads & Rate Cards"}
-                  </span>
-                </div>
-                <span className="pill pill-ok" style={{ fontSize: "0.72rem", fontWeight: 700 }}>
-                  {locale === "ur" ? "فوری رابطہ" : "Fastest Hire"}
-                </span>
-              </div>
-              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
-                {locale === "ur"
-                  ? "لاہور کے تصدیق شدہ کاریگروں کے فکس ریٹ کارڈز دیکھیں۔ 1 کلک پر واٹس ایپ یا ان-ایپ چیٹ سے براہ راست رابطہ کریں۔"
-                  : "View standard rate-cards (fan install, AC service, deep clean, mehndi). 1-tap direct WhatsApp or In-App Chat."}
-              </p>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.82rem", fontWeight: 700, color: "var(--emerald-400)", marginTop: 4 }}>
-                <span>{locale === "ur" ? "ریٹ کارڈز کھولیں →" : "View Providers & Rates →"}</span>
-              </div>
-            </div>
-
-            {/* Option 2: Post a Problem & Get Bids */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                const slug = selectedCategoryModal.slug;
-                setSelectedCategoryModal(null);
-                onPost(slug);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  const slug = selectedCategoryModal.slug;
-                  setSelectedCategoryModal(null);
-                  onPost(slug);
-                }
-              }}
-              style={{
-                padding: "16px 18px",
-                borderRadius: "var(--r-md)",
-                background: "var(--graphite-2)",
-                border: "1px solid rgba(139, 92, 246, 0.4)",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: "1.3rem" }}>⚡</span>
-                  <span style={{ fontWeight: 800, fontSize: "1rem", color: "#FFFFFF" }}>
-                    {locale === "ur" ? "مسئلہ پوسٹ کریں اور بولیاں حاصل کریں" : "Post a Request & Get Bids (24h)"}
-                  </span>
-                </div>
-                <span className="pill pill-violet" style={{ fontSize: "0.72rem", fontWeight: 700 }}>
-                  {locale === "ur" ? "ریورس آکشن" : "Best Price"}
-                </span>
-              </div>
-              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
-                {locale === "ur"
-                  ? "اپنا مسئلہ 30 سیکنڈ میں پوسٹ کریں۔ آپ کے علاقے کے کاریگر مسابقتی ریٹ بھیجیں گے۔ فون نمبر اور پتہ محفوظ رہتا ہے۔"
-                  : "Describe your issue in 30 seconds. Local technicians in your area send custom counter-quotes. Exact address stays private."}
-              </p>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.82rem", fontWeight: 700, color: "var(--violet-300)", marginTop: 4 }}>
-                <span>{locale === "ur" ? "درخواست پوسٹ کریں →" : "Post Request in this Category →"}</span>
-              </div>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </section>
   );
 }
@@ -677,7 +677,7 @@ export function HowItWorks() {
   return null;
 }
 
-export function TrustPanel({ onOpenReport }: { onOpenReport: () => void }) {
+export function TrustPanel({ onOpenReport }: { onOpenReport?: () => void }) {
   const { locale } = useI18n();
 
   return (
@@ -716,7 +716,7 @@ export function TrustPanel({ onOpenReport }: { onOpenReport: () => void }) {
             {locale === "ur" ? "براہ راست لین دین" : "Direct Settlement"}
           </div>
           <div style={{ fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
-            {locale === "ur" ? "کیش یا راست (Raast) سے براہ راست فریقین ادائیگی کرتے ہیں۔" : "Pay in person or via Raast once you inspect the item or repair."}
+            {locale === "ur" ? "کیش، جاز کیش، ایزی پیسہ یا راست (Raast) سے براہ راست فریقین ادائیگی کرتے ہیں۔" : "Pay directly via Cash, JazzCash, EasyPaisa, or Raast once the service is completed."}
           </div>
         </div>
       </div>
@@ -725,15 +725,26 @@ export function TrustPanel({ onOpenReport }: { onOpenReport: () => void }) {
         <span style={{ fontSize: "0.84rem", color: "var(--text-3)" }}>
           {locale === "ur" ? "کوئی مسئلہ، دھوکہ دہی، یا شکایت کی اطلاع دیں:" : "Facing an issue or need to report suspicious activity?"}
         </span>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={onOpenReport}
-          style={{ color: "var(--bad)" }}
-        >
-          <IconAlertCircle size={14} aria-hidden="true" />
-          <span>{locale === "ur" ? "مسئلہ رپورٹ کریں" : "Report an issue"}</span>
-        </button>
+        {onOpenReport ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onOpenReport}
+            style={{ color: "var(--bad)" }}
+          >
+            <IconAlertCircle size={14} aria-hidden="true" />
+            <span>{locale === "ur" ? "مسئلہ رپورٹ کریں" : "Report an issue"}</span>
+          </button>
+        ) : (
+          <Link
+            href="/contact"
+            className="btn btn-secondary btn-sm"
+            style={{ color: "var(--bad)", textDecoration: "none" }}
+          >
+            <IconAlertCircle size={14} aria-hidden="true" />
+            <span>{locale === "ur" ? "مسئلہ رپورٹ کریں" : "Report an issue"}</span>
+          </Link>
+        )}
       </div>
     </section>
   );
@@ -751,48 +762,24 @@ export function ListingCard({
   onOpen: (j: PublicJobItem) => void;
   ownJob: boolean;
 }) {
-  const { locale } = useI18n();
-
   return (
-    <article
-      className="card"
-      onClick={() => onOpen(job)}
-      tabIndex={0}
-      role="button"
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(job);
-        }
-      }}
-      style={{
-        padding: "20px",
-        background: "var(--graphite-1)",
-        borderRadius: "var(--r-md)",
-        border: "1px solid var(--line)",
-        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        gap: 14,
-        cursor: "pointer",
-        transition: "all 0.15s ease",
-      }}
-    >
+    <article className="job-card" data-urgent={job.asap ? "true" : "false"}>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 10 }}>
           <ListingTypePill type={job.listing_type} />
           <PriceBadge job={job} />
         </div>
 
-        <h3 style={{ fontSize: "1.12rem", fontWeight: 700, fontFamily: "var(--font-serif)", color: "var(--text)", margin: "0 0 6px", lineHeight: 1.3 }}>
-          {job.title}
+        <h3 dir="auto" className="job-title" style={{ marginBottom: 6 }}>
+          <Link href={`/jobs/${job.id}`} style={{ color: "var(--text)", textDecoration: "none" }}>
+            {job.title}
+          </Link>
         </h3>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: "0.82rem", color: "var(--text-3)", marginBottom: 10 }}>
           <span className="pill" style={{ padding: "2px 8px", fontSize: "0.75rem" }}>{job.category}</span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-            <IconMapPin size={13} style={{ color: "var(--violet-500)" }} />
+            <IconMapPin size={13} style={{ color: "var(--emerald-600)" }} aria-hidden="true" />
             {job.area}, Lahore
           </span>
           <span>· {fmtDate(job.created_at)}</span>
@@ -800,29 +787,28 @@ export function ListingCard({
           {job.is_demo && <DemoBadge />}
         </div>
 
-        <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-2)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <p dir="auto" className="job-desc" style={{ margin: 0 }}>
           {job.description}
         </p>
       </div>
 
-      <div style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 12, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+      <div className="job-card-foot">
         <span style={{ fontSize: "0.82rem", color: "var(--text-3)" }}>
           {job.listing_type === "service_request"
-            ? (job.bid_count === 0 ? "No quotes yet" : plural(job.bid_count, "quote received"))
+            ? job.bid_count === 0
+              ? "No quotes yet"
+              : plural(job.bid_count, "quote received")
             : "Inquiries open"}
         </span>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen(job);
-          }}
-          style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-        >
-          <span>{ownJob ? "Manage" : "View & Contact"}</span>
-          <IconArrowRight size={14} aria-hidden="true" />
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-sm" onClick={() => onOpen(job)}>
+            <span>{ownJob ? "Quick View" : "Quick Bid / Chat"}</span>
+          </button>
+          <Link href={`/jobs/${job.id}`} className="btn btn-primary btn-sm">
+            <span>{ownJob ? "Manage" : "Open"}</span>
+            <IconArrowRight size={14} className="rtl-flip" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </article>
   );
@@ -833,6 +819,7 @@ export function ListingCard({
 /* ---------------------------------------------------------------- */
 export function MarketplaceView({
   jobs,
+  categories,
   areas,
   user,
   ownJobIds,
@@ -842,6 +829,7 @@ export function MarketplaceView({
   initialCategory,
 }: {
   jobs: PublicJobItem[];
+  categories?: CategoryOption[];
   areas: AreaOption[];
   user: AppUser | null;
   ownJobIds: Set<string>;
@@ -857,33 +845,74 @@ export function MarketplaceView({
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "all");
   const [selectedArea, setSelectedArea] = useState<string>("all");
   const [q, setQ] = useState("");
-  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const CATEGORY_SLUG_MAP: Record<string, string[]> = useMemo(
+    () => ({
+      plumbing: ["plumbing"],
+      electrical: ["electrical"],
+      "home-repairs": ["home repairs", "home repairs & handyman", "home repairs & maintenance", "home-repairs"],
+      appliances: ["appliances", "ac & appliances", "ac, fridge & appliances", "ac & appliance repair"],
+      carpentry: ["carpentry", "carpentry & furniture", "carpentry & woodwork"],
+      painting: ["painting", "painting & renovation"],
+      education: ["education", "tuition", "tutoring", "tutoring & home tuition", "tutoring & lessons"],
+      "jobs-work": ["jobs", "jobs & work", "jobs-work", "local staff", "local jobs, staff & gigs", "skilled jobs & gigs"],
+      "beauty-salon": ["beauty", "salon", "mehndi", "beauty-salon", "home salon", "home salon, mehndi & makeup", "home salon & beauty"],
+      "home-care": ["home care", "home-care", "maids", "maids, cleaning & home help", "maids & home care"],
+      tailoring: ["tailoring", "darzi", "stitching", "tailoring & stitching (darzi)"],
+      "moving-delivery": ["moving", "shifting", "delivery", "loader", "moving-delivery", "moving, shifting & delivery"],
+      "events-catering": ["events", "catering", "photography", "events-catering", "events, catering & photography"],
+      "auto-mechanics": ["auto", "car", "bike", "mechanic", "auto-mechanics", "car & bike services"],
+      "digital-tech": ["digital", "it", "design", "digital-tech", "it, design & digital help"],
+      "other-services": ["other", "general", "other-services", "general help & other"],
+    }),
+    [],
+  );
 
   useEffect(() => {
     if (initialMode) setMarketplaceMode(initialMode);
   }, [initialMode]);
 
-  useEffect(() => {
-    if (initialCategory) setSelectedCategory(initialCategory);
-  }, [initialCategory]);
-
   const realJobs = useMemo(() => jobs.filter((j) => !j.is_demo), [jobs]);
+  const demoJobs = useMemo(() => jobs.filter((j) => j.is_demo), [jobs]);
+  const [showExamples, setShowExamples] = useState(false);
 
-  const uniqueCategories = useMemo(() => {
+  const visibleSourceJobs = useMemo(
+    () => (showExamples ? [...realJobs, ...demoJobs] : realJobs),
+    [realJobs, demoJobs, showExamples],
+  );
+
+  const categoryOptions = useMemo(() => {
+    if (categories && categories.length > 0) {
+      return categories.map((c) => ({
+        value: c.slug,
+        label: locale === "ur" && c.name_ur ? `${categoryEmoji(c.slug)} ${c.name_ur}` : `${categoryEmoji(c.slug)} ${c.name}`,
+      }));
+    }
     const s = new Set<string>();
     jobs.forEach((j) => {
       if (j.category) s.add(j.category);
     });
-    return Array.from(s).sort();
-  }, [jobs]);
+    return Array.from(s).sort().map((name) => ({ value: name, label: name }));
+  }, [categories, jobs, locale]);
+
+  useEffect(() => {
+    if (!initialCategory) return;
+    setSelectedCategory(initialCategory);
+  }, [initialCategory]);
 
   const filtered = useMemo(() => {
-    return realJobs.filter((j) => {
+    return visibleSourceJobs.filter((j) => {
       if (selectedType !== "all") {
         const itemType = j.listing_type || "service_request";
         if (itemType !== selectedType) return false;
       }
-      if (selectedCategory !== "all" && j.category.toLowerCase() !== selectedCategory.toLowerCase()) return false;
+      if (selectedCategory !== "all") {
+        const sel = selectedCategory.toLowerCase();
+        const jobCat = j.category.toLowerCase();
+        const aliases = CATEGORY_SLUG_MAP[sel] || [sel];
+        const catMatches =
+          jobCat === sel || aliases.some((a) => jobCat === a || jobCat.includes(a));
+        if (!catMatches) return false;
+      }
       if (selectedArea !== "all" && j.area.toLowerCase() !== selectedArea.toLowerCase()) return false;
       if (q.trim()) {
         const query = q.toLowerCase();
@@ -896,101 +925,48 @@ export function MarketplaceView({
       }
       return true;
     });
-  }, [realJobs, selectedType, selectedCategory, selectedArea, q]);
+  }, [visibleSourceJobs, selectedType, selectedCategory, selectedArea, q, CATEGORY_SLUG_MAP]);
 
   const typeTabs = [
-    { id: "all", labelEn: "All Services", labelUr: "تمام سروسز" },
-    { id: "service_request", labelEn: "🛠️ Services Needed (Hire)", labelUr: "🛠️ کاریگر کی ضرورت" },
-    { id: "service_offer", labelEn: "👨‍🔧 Services Offered (Find Providers)", labelUr: "👨‍🔧 سروس کی پیشکش" },
-    { id: "job_opportunity", labelEn: "💼 Service Jobs & Gigs", labelUr: "💼 ملازمت اور روزگار" },
+    { id: "all", labelEn: "All Listings", labelUr: "تمام اشتہارات" },
+    { id: "service_request", labelEn: "🙋 Help Needed (Hire)", labelUr: "🙋 مدد / سروس چاہیے" },
+    { id: "service_offer", labelEn: "✨ Services Offered", labelUr: "✨ سروس کی پیشکش" },
+    { id: "job_opportunity", labelEn: "💼 Local Jobs & Gigs", labelUr: "💼 مقامی ملازمت اور گگز" },
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24, width: "100%" }}>
-      {/* Primary Marketplace Mode Switcher: Reverse-Auction Requests vs Direct Rate Cards */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-          gap: 12,
-          padding: "6px",
-          borderRadius: "var(--r-md)",
-          background: "var(--graphite-2)",
-          border: "1px solid var(--line-strong)",
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => setMarketplaceMode("requests")}
+    <div id="marketplace-feed" style={{ display: "flex", flexDirection: "column", gap: 24, width: "100%" }}>
+      {/* Primary Marketplace Mode Switcher (only shown when verified rate-card directory has entries) */}
+      {VERIFIED_PROVIDERS.length > 0 && (
+        <div
           style={{
-            padding: "12px 18px",
-            borderRadius: "var(--r-sm)",
-            fontSize: "0.92rem",
-            fontWeight: 800,
-            cursor: "pointer",
-            border: marketplaceMode === "requests" ? "1px solid var(--violet-400)" : "1px solid transparent",
-            background: marketplaceMode === "requests" ? "var(--violet-600)" : "transparent",
-            color: marketplaceMode === "requests" ? "#FFFFFF" : "var(--text-2)",
-            boxShadow: marketplaceMode === "requests" ? "0 0 16px var(--violet-glow)" : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            transition: "all 0.15s ease",
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+            gap: 12,
+            padding: "6px",
+            borderRadius: "var(--r-md)",
+            background: "var(--graphite-2)",
+            border: "1px solid var(--line)",
           }}
         >
-          <span>⚡</span>
-          <span>{locale === "ur" ? "کسٹمر کی لائیو بولیاں و اشتہارات" : "Live Bidding Requests"}</span>
-          <span
-            style={{
-              fontSize: "0.75rem",
-              padding: "2px 8px",
-              borderRadius: "var(--r-pill)",
-              background: "rgba(255, 255, 255, 0.2)",
-              color: "#FFFFFF",
-            }}
+          <button
+            type="button"
+            onClick={() => setMarketplaceMode("requests")}
+            className={`btn btn-sm ${marketplaceMode === "requests" ? "btn-primary" : "btn-ghost"}`}
           >
-            {realJobs.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMarketplaceMode("rate_cards")}
-          style={{
-            padding: "12px 18px",
-            borderRadius: "var(--r-sm)",
-            fontSize: "0.92rem",
-            fontWeight: 800,
-            cursor: "pointer",
-            border: marketplaceMode === "rate_cards" ? "1px solid var(--emerald-400)" : "1px solid transparent",
-            background: marketplaceMode === "rate_cards" ? "rgba(16, 185, 129, 0.25)" : "transparent",
-            color: marketplaceMode === "rate_cards" ? "var(--emerald-200)" : "var(--text-2)",
-            boxShadow: marketplaceMode === "rate_cards" ? "0 0 16px rgba(16, 185, 129, 0.3)" : "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            transition: "all 0.15s ease",
-          }}
-        >
-          <span>👨‍🔧</span>
-          <span>{locale === "ur" ? "کاریگروں کے ریٹ کارڈز (فوری رابطہ)" : "Verified Providers & Rate Cards"}</span>
-          <span
-            style={{
-              fontSize: "0.75rem",
-              padding: "2px 8px",
-              borderRadius: "var(--r-pill)",
-              background: "rgba(16, 185, 129, 0.3)",
-              color: "var(--emerald-200)",
-            }}
+            <span>{locale === "ur" ? "لائیو بولیاں و درخواستیں" : "Live Bidding Requests"} ({realJobs.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMarketplaceMode("rate_cards")}
+            className={`btn btn-sm ${marketplaceMode === "rate_cards" ? "btn-primary" : "btn-ghost"}`}
           >
-            {VERIFIED_PROVIDERS.length}
-          </span>
-        </button>
-      </div>
+            <span>{locale === "ur" ? "کاریگروں کے ریٹ کارڈز" : "Verified Providers"} ({VERIFIED_PROVIDERS.length})</span>
+          </button>
+        </div>
+      )}
 
-      {marketplaceMode === "rate_cards" ? (
+      {marketplaceMode === "rate_cards" && VERIFIED_PROVIDERS.length > 0 ? (
         <TechnicianRateCards
           user={user}
           areas={areas}
@@ -1037,8 +1013,8 @@ export function MarketplaceView({
             type="search"
             placeholder={
               locale === "ur"
-                ? "لاہور میں سروسز، پلمبر، الیکٹریشن یا کام تلاش کریں..."
-                : "Search Lahore repairs, technicians, services, jobs..."
+                ? "لاہور میں کچھ بھی تلاش کریں: مہندی، درزی، ٹیوشن، صفائی، شفٹنگ، مرمت، جابز..."
+                : "Search anything in Lahore: mehndi, darzi, tutor, shifting, maid, AC, gigs..."
             }
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -1055,15 +1031,16 @@ export function MarketplaceView({
           />
         </div>
 
-        <div style={{ flex: "0 1 200px" }}>
+        <div style={{ flex: "0 1 230px" }}>
           <select
+            aria-label={locale === "ur" ? "کیٹیگری منتخب کریں" : "Filter by category"}
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             style={{ width: "100%", padding: "10px 12px", borderRadius: "var(--r-sm)", border: "1px solid var(--line)", background: "var(--graphite-2)", fontSize: "0.88rem" }}
           >
-            <option value="all">{locale === "ur" ? "تمام کیٹیگریز" : "All Categories"}</option>
-            {uniqueCategories.map((c) => (
-              <option key={c} value={c}>{c}</option>
+            <option value="all">{locale === "ur" ? "تمام کیٹیگریز (سب کچھ)" : "All Categories (Everything)"}</option>
+            {categoryOptions.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
             ))}
           </select>
         </div>
@@ -1098,10 +1075,40 @@ export function MarketplaceView({
         )}
       </div>
 
-      {/* Grid count header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      {/* Grid count header + Category Post CTA + Example Lahore Listings toggle */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text)" }}>
-          {filtered.length} {locale === "ur" ? "سروسز لاہور میں" : "services found across Lahore"}
+          {filtered.length} {locale === "ur" ? "سروسز لاہور میں" : "listings across Lahore"}
+          {showExamples && demoJobs.length > 0 && (
+            <span className="meta" style={{ fontWeight: 500, marginInlineStart: 8 }}>
+              ({locale === "ur" ? "مثالیں شامل ہیں" : "includes [DEMO] examples"})
+            </span>
+          )}
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {selectedCategory !== "all" && onPost && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => onPost(selectedCategory)}
+            >
+              <IconPlus size={14} aria-hidden="true" />
+              <span>{locale === "ur" ? "اس کیٹیگری میں پوسٹ کریں" : "Post in this category"}</span>
+            </button>
+          )}
+          {demoJobs.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-sm ${showExamples ? "btn-secondary" : "btn-ghost"}`}
+              onClick={() => setShowExamples((v) => !v)}
+            >
+              {showExamples
+                ? locale === "ur" ? "مثالیں چھپائیں" : "Hide example listings"
+                : locale === "ur"
+                ? `لاہور کی مثالیں دیکھیں (${demoJobs.length})`
+                : `Show example Lahore listings (${demoJobs.length})`}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1112,17 +1119,38 @@ export function MarketplaceView({
             <IconSearch size={22} />
           </div>
           <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.25rem", margin: "0 0 8px" }}>
-            {locale === "ur" ? "آپ کی تلاش کے مطابق کوئی سروس نہیں ملی" : "No services match your search"}
+            {locale === "ur" ? "ابھی کوئی لائیو درخواست نہیں ملی" : "No live listings match right now"}
           </h3>
           <p style={{ color: "var(--text-3)", fontSize: "0.92rem", margin: "0 0 20px" }}>
-            {locale === "ur" ? "فلٹرز تبدیل کر کے دوبارہ کوشش کریں یا نئی سروس کی درخواست دیں۔" : "Try resetting your search query or neighborhood filter."}
+            {locale === "ur"
+              ? "اپنی ضرورت مفت پوسٹ کریں یا لاہور کی مثالیں دیکھیں۔"
+              : "Be the first to post a free request in this category, or preview example Lahore listings."}
           </p>
-          {onPost && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onPost()}>
-              <IconPlus size={16} />
-              <span>{locale === "ur" ? "نئی سروس کی درخواست دیں" : "Post a Service Request"}</span>
-            </button>
-          )}
+          <div className="row" style={{ justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            {onPost && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onPost(selectedCategory !== "all" ? selectedCategory : undefined)}
+              >
+                <IconPlus size={16} />
+                <span>{locale === "ur" ? "مفت درخواست پوسٹ کریں" : "Post a Free Request"}</span>
+              </button>
+            )}
+            {demoJobs.length > 0 && !showExamples && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setShowExamples(true)}
+              >
+                <span>
+                  {locale === "ur"
+                    ? `لاہور کی مثالیں دیکھیں (${demoJobs.length})`
+                    : `Show example Lahore listings (${demoJobs.length})`}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
@@ -1132,15 +1160,17 @@ export function MarketplaceView({
         </div>
       )}
 
-      {/* Embedded Rate Cards Directory below requests */}
-      <div style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid var(--line-strong)" }}>
-        <TechnicianRateCards
-          user={user}
-          areas={areas}
-          onOpenChatWithProvider={(p) => setChatProvider(p)}
-          onPostCustomRequest={(catSlug) => onPost && onPost(catSlug)}
-        />
-      </div>
+      {/* Only show embedded Rate Cards when providers are actually verified & listed */}
+      {VERIFIED_PROVIDERS.length > 0 && (
+        <div style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid var(--line)" }}>
+          <TechnicianRateCards
+            user={user}
+            areas={areas}
+            onOpenChatWithProvider={(p) => setChatProvider(p)}
+            onPostCustomRequest={(catSlug) => onPost && onPost(catSlug)}
+          />
+        </div>
+      )}
     </>
   )}
 
@@ -1161,15 +1191,7 @@ export function MarketplaceView({
   )}
 
   {/* Trust & Safeguards */}
-  <TrustPanel onOpenReport={() => setReportModalOpen(true)} />
-
-  <ReportModal
-    open={reportModalOpen}
-    onClose={() => setReportModalOpen(false)}
-    targetType="user"
-    targetId={user?.id || "00000000-0000-0000-0000-000000000000"}
-    targetTitle="General Lahore Marketplace Report"
-  />
+  <TrustPanel />
 </div>
   );
 }
@@ -1203,16 +1225,17 @@ export function JobDialog({
   const [submittingInquiry, setSubmittingInquiry] = useState(false);
   const [inquirySuccess, setInquirySuccess] = useState(false);
 
-  // State for technician bidding
-  const [bidAmount, setBidAmount] = useState("1000");
-  const [bidTiming, setBidTiming] = useState("Within 45 mins");
-  const [bidNote, setBidNote] = useState("Independent technician in Lahore · Tools ready");
+  // State for provider quoting
+  const [bidAmount, setBidAmount] = useState("1500");
+  const [bidTiming, setBidTiming] = useState("Within 1 hour");
+  const [bidNote, setBidNote] = useState("");
   const [submittingBid, setSubmittingBid] = useState(false);
   const [bidSuccess, setBidSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // State for customer live bids
+  // State for customer live bids + per-quote unread chat counts
   const [bids, setBids] = useState<BidCard[]>([]);
+  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [loadingBids, setLoadingBids] = useState(false);
   const [bidSort, setBidSort] = useState<"lowest" | "fastest" | "rating" | "newest">("lowest");
 
@@ -1253,6 +1276,7 @@ export function JobDialog({
   // Chat & Hire modal state
   const [chatOpen, setChatOpen] = useState(false);
   const [chatCounterpart, setChatCounterpart] = useState<{
+    workerId?: string;
     name: string;
     subtitle: string;
     amount?: number | null;
@@ -1277,18 +1301,24 @@ export function JobDialog({
 
     if (job?.id && isOwn) {
       setLoadingBids(true);
-      getCustomerBidsAction(job.id)
-        .then((res) => setBids(res || []))
-        .catch(() => setBids([]))
+      Promise.all([
+        getCustomerBidsAction(job.id).catch(() => []),
+        getUnreadChatCountsAction(job.id).catch(() => ({})),
+      ])
+        .then(([res, unread]) => {
+          setBids(res || []);
+          setUnreadCounts(unread || {});
+        })
         .finally(() => setLoadingBids(false));
     } else {
       setBids([]);
+      setUnreadCounts({});
     }
   }, [job?.id, isOwn]);
 
   if (!job) return null;
 
-  const isServiceRequest = (job.listing_type || "service_request") === "service_request";
+  const isServiceRequest = (job.listing_type || "service_request") !== "service_offer";
 
   const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1337,9 +1367,9 @@ export function JobDialog({
     const fd = new FormData();
     fd.set("amount", String(amt));
     fd.set("timingText", bidTiming.trim());
-    fd.set("message", bidNote.trim() || "Independent technician in Lahore");
-    fd.set("inclusions", "Labour only");
-    fd.set("exclusions", "Parts charged separately if required");
+    fd.set("message", bidNote.trim() || "Available in your Lahore area — happy to discuss details.");
+    fd.set("inclusions", "");
+    fd.set("exclusions", "");
 
     try {
       const res = await submitBidAction(job.id, null, fd);
@@ -1384,7 +1414,11 @@ export function JobDialog({
             <span>· {locale === "ur" ? `پوسٹ کردہ ${fmtDate(job.created_at)}` : `Posted ${fmtDate(job.created_at)}`}</span>
             <span className="pill pill-ok" style={{ fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
               <IconClock size={11} />
-              <span>{locale === "ur" ? "24 گھنٹے ریورس نیلامی" : "24h Reverse Auction"}</span>
+              <span>
+                {isServiceRequest
+                  ? locale === "ur" ? "ریٹس کے لیے کھلا" : "Open for Quotes"
+                  : locale === "ur" ? "براہ راست انکوائری" : "Direct Inquiry"}
+              </span>
             </span>
           </div>
 
@@ -1404,11 +1438,11 @@ export function JobDialog({
             <span style={{ fontSize: "0.82rem", color: "var(--text-2)" }}>
               {locale === "ur" ? (
                 <>
-                  <strong>مقام کی رازداری:</strong> گھر کا اصل پتہ بالکل خفیہ ہے۔ کاریگر کو خدمات پر مامور کرنے تک صرف محلہ ({job.area}) ظاہر ہوتا ہے۔
+                  <strong>مقام کی رازداری:</strong> گھر کا اصل پتہ بالکل خفیہ ہے۔ سروس فراہم کنندہ کو منتخب کرنے تک صرف علاقہ ({job.area}) ظاہر ہوتا ہے۔
                 </>
               ) : (
                 <>
-                  <strong>Location Privacy:</strong> Exact house address is strictly private. Only the neighborhood ({job.area}) is public until you hire a technician.
+                  <strong>Location Privacy:</strong> Exact street address stays strictly private. Only the neighbourhood ({job.area}) is public until you hire someone.
                 </>
               )}
             </span>
@@ -1432,26 +1466,26 @@ export function JobDialog({
                 style={{
                   padding: "14px 18px",
                   borderRadius: "var(--r-md)",
-                  background: "linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(13, 17, 23, 0.95) 100%)",
-                  border: "1px solid var(--violet-line)",
+                  background: "var(--emerald-soft)",
+                  border: "1px solid var(--emerald-line)",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "var(--ok)", boxShadow: "0 0 10px var(--ok)" }} />
-                    <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "var(--violet-300)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                      {locale === "ur" ? "24 گھنٹے کا لائیو ریورس آکشن ایکٹو" : "Live InDrive-Style Reverse Auction (24h)"}
+                    <span className="radar-dot" />
+                    <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "var(--ok-text)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      {locale === "ur" ? "ریٹس موصول ہو رہے ہیں" : "Quotes Open"}
                     </span>
                   </div>
-                  <span className="pill pill-violet" style={{ fontSize: "0.74rem", fontWeight: 700 }}>
+                  <span className="pill pill-status" style={{ fontSize: "0.74rem", fontWeight: 700 }}>
                     {bids.length} {locale === "ur" ? "کوٹیشنز موصول" : "Quotes Received"}
                   </span>
                 </div>
 
                 <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-2)", lineHeight: 1.5 }}>
                   {locale === "ur"
-                    ? `لاہور (${job.area}) کے تصدیق شدہ کاریگر آپ کے کام پر ریٹ بھیج رہے ہیں۔ آپ یہاں گمنام چیٹ میں بات کر سکتے ہیں اور پسندیدہ کاریگر کو فائنل کر سکتے ہیں۔`
-                    : `Verified technicians across ${job.area}, Lahore are reviewing your request. Chat anonymously in private or accept the best quote.`}
+                    ? `لاہور (${job.area}) کے قریبی سروس فراہم کنندگان آپ کی درخواست دیکھ رہے ہیں۔ آپ یہاں پرائیویٹ چیٹ میں بات کر کے اپنی پسند کا ریٹ منتخب کر سکتے ہیں۔`
+                    : `Local providers across ${job.area}, Lahore are reviewing your request. Chat privately or accept the quote that fits you best.`}
                 </p>
               </div>
 
@@ -1463,13 +1497,13 @@ export function JobDialog({
                     style={{
                       padding: "14px 18px",
                       borderRadius: "var(--r-md)",
-                      background: "linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(13, 17, 23, 0.95) 100%)",
-                      border: "1px solid rgba(16, 185, 129, 0.35)",
+                      background: "var(--graphite-1)",
+                      border: "1px solid var(--emerald-line)",
                       marginBottom: 14,
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                      <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--emerald-300)", display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--ok-text)", display: "flex", alignItems: "center", gap: 6 }}>
                         <span>📊</span>
                         <span>{locale === "ur" ? "مارکیٹ پرائس ریڈار" : "Market Price Radar"} ({bidStats.count} {locale === "ur" ? "کوٹیشنز" : "Quotes"})</span>
                       </span>
@@ -1480,27 +1514,27 @@ export function JobDialog({
 
                     {/* Visual Price Spread */}
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, textAlign: "center" }}>
-                      <div style={{ padding: "8px", borderRadius: "var(--r-sm)", background: "rgba(16, 185, 129, 0.12)", border: "1px solid rgba(16, 185, 129, 0.25)" }}>
-                        <div style={{ fontSize: "0.72rem", color: "var(--emerald-300)", textTransform: "uppercase", fontWeight: 700 }}>
+                      <div style={{ padding: "8px", borderRadius: "var(--r-sm)", background: "var(--ok-soft)", border: "1px solid var(--ok-border)" }}>
+                        <div style={{ fontSize: "0.72rem", color: "var(--ok-text)", textTransform: "uppercase", fontWeight: 700 }}>
                           {locale === "ur" ? "سب سے کم" : "Lowest Quote"}
                         </div>
-                        <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#FFFFFF" }}>
+                        <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
                           {pkr(bidStats.min)}
                         </div>
                       </div>
-                      <div style={{ padding: "8px", borderRadius: "var(--r-sm)", background: "rgba(139, 92, 246, 0.12)", border: "1px solid rgba(139, 92, 246, 0.25)" }}>
-                        <div style={{ fontSize: "0.72rem", color: "var(--violet-300)", textTransform: "uppercase", fontWeight: 700 }}>
+                      <div style={{ padding: "8px", borderRadius: "var(--r-sm)", background: "var(--graphite-2)", border: "1px solid var(--line)" }}>
+                        <div style={{ fontSize: "0.72rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>
                           {locale === "ur" ? "اوسط ریٹ" : "Average Rate"}
                         </div>
-                        <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#FFFFFF" }}>
+                        <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
                           {pkr(bidStats.avg)}
                         </div>
                       </div>
-                      <div style={{ padding: "8px", borderRadius: "var(--r-sm)", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--line)" }}>
+                      <div style={{ padding: "8px", borderRadius: "var(--r-sm)", background: "var(--graphite-2)", border: "1px solid var(--line)" }}>
                         <div style={{ fontSize: "0.72rem", color: "var(--text-3)", textTransform: "uppercase", fontWeight: 700 }}>
                           {locale === "ur" ? "سب سے زیادہ" : "Highest Quote"}
                         </div>
-                        <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#FFFFFF" }}>
+                        <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
                           {pkr(bidStats.max)}
                         </div>
                       </div>
@@ -1510,7 +1544,7 @@ export function JobDialog({
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                   <div style={{ fontSize: "0.85rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-3)" }}>
-                    {locale === "ur" ? "کاریگروں کے ریٹس" : "Received Technician Quotes"} ({bids.length})
+                    {locale === "ur" ? "موصول شدہ ریٹس" : "Received Quotes"} ({bids.length})
                   </div>
                   <button
                     type="button"
@@ -1571,7 +1605,7 @@ export function JobDialog({
 
                 {loadingBids ? (
                   <div style={{ padding: 20, textAlign: "center", color: "var(--text-3)", fontSize: "0.85rem" }}>
-                    {locale === "ur" ? "لاہور کے کاریگروں سے کوٹیشنز لوڈ ہو رہی ہیں..." : "Loading incoming quotes from Lahore technicians..."}
+                    {locale === "ur" ? "لاہور سے موصول شدہ کوٹیشنز لوڈ ہو رہی ہیں..." : "Loading incoming quotes from Lahore providers..."}
                   </div>
                 ) : bids.length === 0 ? (
                   <div
@@ -1587,19 +1621,19 @@ export function JobDialog({
                       📡
                     </div>
                     <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text)", marginBottom: 4 }}>
-                      {locale === "ur" ? "کاریگروں کی طرف سے کوٹیشنز کا انتظار ہے..." : "Waiting for technician quotes..."}
+                      {locale === "ur" ? "ریٹس اور پیشکشوں کا انتظار ہے..." : "Waiting for quotes..."}
                     </div>
                     <p style={{ margin: "0 auto 14px", fontSize: "0.82rem", color: "var(--text-3)", maxWidth: 420 }}>
                       {locale === "ur"
-                        ? "آپ کی درخواست قریبی کاریگروں کو بھیج دی گئی ہے۔ اوسطاً 10 سے 15 منٹ میں پہلی کوٹیشن موصول ہو جاتی ہے۔"
-                        : `Your request was dispatched to available technicians in ${job.area}. Average response time is 10-15 minutes.`}
+                        ? "آپ کی درخواست قریبی سروس فراہم کنندگان کو بھیج دی گئی ہے۔ جلد ہی ریٹس موصول ہونا شروع ہو جائیں گے۔"
+                        : `Your request was shared with available providers near ${job.area}. Quotes typically arrive within 10–30 minutes.`}
                     </p>
                     <button
                       type="button"
                       onClick={() => {
                         setChatCounterpart({
                           name: `Private Inquiries · ${job.area}`,
-                          subtitle: "Questions from nearby technicians",
+                          subtitle: "Questions from nearby providers",
                         });
                         setChatOpen(true);
                       }}
@@ -1623,9 +1657,19 @@ export function JobDialog({
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
                           <div>
-                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                              {b.has_avatar && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={`/files/worker-avatar/${b.worker_id}`}
+                                  alt={b.worker_name || "Local Provider"}
+                                  style={{ width: 36, height: 36, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--emerald-line)" }}
+                                />
+                              )}
                               <h4 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800 }}>
-                                {b.worker_name || "Verified Technician"}
+                                <Link href={`/providers/${b.worker_id}`} style={{ color: "var(--text)", textDecoration: "underline", textUnderlineOffset: 3 }}>
+                                  {b.worker_name || "Local Provider"}
+                                </Link>
                               </h4>
                               {b.identity_status === "verified" && (
                                 <span className="pill pill-ok" style={{ fontSize: "0.72rem", padding: "2px 6px" }}>
@@ -1633,12 +1677,20 @@ export function JobDialog({
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: "0.82rem", color: "var(--text-3)", marginTop: 2, display: "flex", alignItems: "center", gap: 6 }}>
-                              <span style={{ color: "#f59e0b" }}>★ 4.9</span>
+                            <div style={{ fontSize: "0.82rem", color: "var(--text-3)", marginTop: 2, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              {b.rep && b.rep.rating_count > 0 && b.rep.rating_avg != null ? (
+                                <span style={{ color: "#f59e0b" }}>
+                                  ★ {b.rep.rating_avg.toFixed(1)} ({b.rep.rating_count})
+                                </span>
+                              ) : (
+                                <span>{locale === "ur" ? "ابھی کوئی ریویو نہیں" : "No reviews yet"}</span>
+                              )}
+                              <span>·</span>
+                              <span>{plural(b.rep?.completed_as_worker ?? 0, "completed job")}</span>
                               <span>·</span>
                               <span>{b.experience_years ? `${b.experience_years} yrs exp` : "Experienced"}</span>
                               <span>·</span>
-                              <span>{b.categories.join(", ") || "Technician"}</span>
+                              <span>{b.categories.join(", ") || "Service Provider"}</span>
                             </div>
                           </div>
 
@@ -1647,7 +1699,7 @@ export function JobDialog({
                               {pkr(b.amount)}
                             </div>
                             <div style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>
-                              {locale === "ur" ? "مزدوری کی پیشکش" : "Labour offer"}
+                              {locale === "ur" ? "پیش کردہ ریٹ" : "Quoted rate"}
                             </div>
                           </div>
                         </div>
@@ -1671,17 +1723,22 @@ export function JobDialog({
                             type="button"
                             onClick={() => {
                               setChatCounterpart({
-                                name: b.worker_name || "Verified Technician",
-                                subtitle: `${b.categories.join(", ") || "Technician"} · Quote: ${pkr(b.amount)}`,
+                                workerId: b.worker_id,
+                                name: b.worker_name || "Local Provider",
+                                subtitle: `${b.categories.join(", ") || "Provider"} · Quote: ${pkr(b.amount)}`,
                                 amount: b.amount,
                               });
+                              setUnreadCounts((prev) => ({ ...prev, [b.worker_id]: 0 }));
                               setChatOpen(true);
                             }}
                             className="btn btn-secondary btn-sm"
                             style={{ flex: "1 1 140px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
                           >
                             <span>💬</span>
-                            <span>{locale === "ur" ? "پرائیویٹ چیٹ (پوشیدہ فون)" : "Private Chat (Anonymous)"}</span>
+                            <span>
+                              {locale === "ur" ? "پرائیویٹ چیٹ" : "Private Chat"}
+                              {unreadCounts[b.worker_id] ? ` (${unreadCounts[b.worker_id]} new)` : ""}
+                            </span>
                           </button>
 
                           <button
@@ -1689,7 +1746,7 @@ export function JobDialog({
                             onClick={() => {
                               setHireModalData({
                                 bidId: b.id,
-                                workerName: b.worker_name || "this technician",
+                                workerName: b.worker_name || "this provider",
                                 amount: b.amount,
                                 timingText: b.timing_text,
                               });
@@ -1714,7 +1771,7 @@ export function JobDialog({
             <div style={{ padding: 18, background: "var(--graphite-2)", borderRadius: "var(--r-md)", border: "1px solid var(--line)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
                 <h4 style={{ margin: 0, fontFamily: "var(--font-serif)", fontSize: "1.1rem" }}>
-                  {locale === "ur" ? "فوری ریٹ کوٹیشن بھیجیں (کاریگر)" : "Fast Labour Counter-Bid (InDrive Style)"}
+                  {locale === "ur" ? "اپنا ریٹ / کوٹیشن بھیجیں" : "Send Your Quote"}
                 </h4>
                 <button
                   type="button"
@@ -1740,8 +1797,8 @@ export function JobDialog({
                 </div>
               ) : (
                 <>
-                  {/* InDrive-style Live Market Spread Guidance */}
-                  {job.bid_count > 0 && job.min_bid && job.max_bid ? (
+                  {/* Anonymous Market Signal (shown ONLY to eligible bidders once >= 2 quotes exist) */}
+                  {job.bid_count >= 2 && job.market_lowest_bid != null ? (
                     <div
                       style={{
                         padding: "12px 14px",
@@ -1760,17 +1817,17 @@ export function JobDialog({
                         <span style={{ fontSize: "1.2rem" }}>📊</span>
                         <div>
                           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--violet-300)" }}>
-                            {locale === "ur" ? "مارکیٹ ریٹ گائیڈنس (InDrive Style)" : "Live Market Rate Guidance (InDrive Style)"}
+                            {locale === "ur" ? "گمنام مارکیٹ اشارہ" : "Anonymous Market Signal"}
                           </div>
                           <div style={{ fontSize: "0.82rem", color: "var(--text-2)" }}>
-                            {job.min_bid === job.max_bid
-                              ? `${locale === "ur" ? "موجودہ کوٹیشن:" : "Current quote on this job:"} ${pkr(job.min_bid)}`
-                              : `${locale === "ur" ? "دیگر کاریگروں کے ریٹس:" : "Current quotes range between"} ${pkr(job.min_bid)} – ${pkr(job.max_bid)} (${job.bid_count} ${locale === "ur" ? "کوٹیشنز" : "quotes"})`}
+                            {locale === "ur"
+                              ? `${job.bid_count} کوٹیشنز موصول · اب تک کم ترین: ${pkr(job.market_lowest_bid)}`
+                              : `${job.bid_count} quotes sent · Lowest so far: ${pkr(job.market_lowest_bid)}`}
                           </div>
                         </div>
                       </div>
                       <span className="pill pill-violet" style={{ fontSize: "0.72rem", fontWeight: 700 }}>
-                        {locale === "ur" ? "گمنام ریٹ" : "Anonymous Spread"}
+                        {locale === "ur" ? "شناخت خفیہ" : "Identities Private"}
                       </span>
                     </div>
                   ) : job.bid_count === 0 ? (
@@ -1792,8 +1849,8 @@ export function JobDialog({
                       <span>⚡</span>
                       <span>
                         {locale === "ur"
-                          ? "اس کام پر ابھی تک کوئی ریٹ نہیں آیا۔ پہلا ریٹ بھیج کر گاہک کی ترجیح حاصل کریں!"
-                          : "Be the first technician to quote on this request and get immediate attention!"}
+                          ? "اس درخواست پر ابھی تک کوئی ریٹ نہیں آیا۔ پہلا ریٹ بھیجیں!"
+                          : "Be the first provider to send a quote on this request!"}
                       </span>
                     </div>
                   ) : null}
@@ -1803,7 +1860,7 @@ export function JobDialog({
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
                       <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text)" }}>
-                        {locale === "ur" ? "اپنی مرضی کا ریٹ درج کریں یا منتخب کریں (PKR):" : "Your Labour Quote (PKR) — Enter custom price or pick a chip:"}
+                        {locale === "ur" ? "اپنا ریٹ درج کریں یا منتخب کریں (PKR):" : "Your Quote (PKR) — Enter custom price or pick a chip:"}
                       </label>
                       <span style={{ fontSize: "0.75rem", color: "var(--text-3)" }}>
                         {locale === "ur" ? "کسٹمر کو صرف یہ رقم نظر آئے گی" : "Whole rupees only"}
@@ -1816,10 +1873,11 @@ export function JobDialog({
                       </span>
                       <input
                         type="number"
+                        dir="ltr"
                         placeholder={locale === "ur" ? "اپنی مرضی کی رقم درج کریں مثلاً 2,750" : "Enter any custom amount e.g. 2,750"}
                         value={bidAmount}
                         onChange={(e) => setBidAmount(e.target.value)}
-                        style={{ width: "100%", padding: "10px 14px", paddingInlineStart: 46, paddingInlineEnd: 12, borderRadius: "var(--r-sm)", border: "1px solid var(--violet-line)", background: "var(--graphite-1)", fontSize: "1rem", fontWeight: 700, color: "#FFFFFF" }}
+                        style={{ width: "100%", padding: "10px 14px", paddingInlineStart: 46, paddingInlineEnd: 12, borderRadius: "var(--r-sm)", border: "1px solid var(--emerald-line)", background: "var(--input-bg)", fontSize: "1rem", fontWeight: 700, color: "var(--text)" }}
                         required
                       />
                     </div>
@@ -1850,7 +1908,7 @@ export function JobDialog({
 
                     <input
                       type="text"
-                      placeholder={locale === "ur" ? "مثلاً: 25 منٹ میں / آج شام 5:30 بجے سامان سمیت" : "e.g. Within 25 mins / Today 5:30 PM with tools"}
+                      placeholder={locale === "ur" ? "مثلاً: 30 منٹ میں / آج شام 5:30 بجے / کل صبح" : "e.g. Within 30 mins / Today 5:30 PM / Tomorrow morning"}
                       value={bidTiming}
                       onChange={(e) => setBidTiming(e.target.value)}
                       style={{ width: "100%", padding: "10px 12px", borderRadius: "var(--r-sm)", border: "1px solid var(--line)", background: "var(--graphite-1)", fontSize: "0.88rem", marginBottom: 8 }}
@@ -1878,11 +1936,11 @@ export function JobDialog({
                   {/* Short Note */}
                   <div>
                     <label style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-2)", display: "block", marginBottom: 4 }}>
-                      {locale === "ur" ? "مختصر نوٹ / اوزار:" : "Technician Note (Optional):"}
+                      {locale === "ur" ? "مختصر نوٹ (اختیاری):" : "Short Note (Optional):"}
                     </label>
                     <input
                       type="text"
-                      placeholder={locale === "ur" ? "مثلاً: پائپ ویلڈنگ مشین اور ضروری اوزار ساتھ موجود ہیں" : "e.g. Master plumber with pipe welding machine ready"}
+                      placeholder={locale === "ur" ? "مثلاً: میں قریبی علاقے میں دستیاب ہوں، تفصیلات پر بات کر سکتے ہیں" : "e.g. Experienced in your area, available today — happy to share details"}
                       value={bidNote}
                       onChange={(e) => setBidNote(e.target.value)}
                       style={{ width: "100%", padding: "8px 12px", borderRadius: "var(--r-sm)", border: "1px solid var(--line)", background: "var(--graphite-1)", fontSize: "0.88rem" }}
@@ -1894,7 +1952,7 @@ export function JobDialog({
                       <IconSend size={15} />
                       <span>
                         {submittingBid
-                          ? (locale === "ur" ? "کوٹیشن بھیجی جا رہی ہے..." : "Sending Counter-Bid...")
+                          ? (locale === "ur" ? "کوٹیشن بھیجی جا رہی ہے..." : "Sending Quote...")
                           : (locale === "ur" ? `${pkr(Number(bidAmount) || 0)} کا کوٹ بھیجیں` : `Send Quote for ${pkr(Number(bidAmount) || 0)}`)}
                       </span>
                     </button>
@@ -1929,6 +1987,10 @@ export function JobDialog({
                 <button
                   type="button"
                   onClick={() => {
+                    if (!user) {
+                      onSignIn();
+                      return;
+                    }
                     setChatCounterpart({
                       name: `Customer (${job.area})`,
                       subtitle: `Job: ${job.title}`,
@@ -1938,7 +2000,9 @@ export function JobDialog({
                   className="btn btn-ghost btn-sm"
                   style={{ fontSize: "0.78rem" }}
                 >
-                  {locale === "ur" ? "💬 لائیو چیٹ کھولیں" : "💬 Open Live Chat"}
+                  {locale === "ur"
+                    ? (user ? "💬 لائیو چیٹ کھولیں" : "💬 چیٹ کے لیے سائن ان کریں")
+                    : (user ? "💬 Open Live Chat" : "💬 Sign in to Chat")}
                 </button>
               </div>
 
@@ -2018,12 +2082,17 @@ export function JobDialog({
           jobTitle={job.title}
           area={job.area}
           isCustomer={isOwn}
+          counterpartWorkerId={chatCounterpart?.workerId}
           counterpartName={chatCounterpart?.name}
           counterpartSubtitle={chatCounterpart?.subtitle}
           quotedAmount={chatCounterpart?.amount}
           onAcceptQuote={() => {
             setChatOpen(false);
-            const matchingBid = bids.find((b) => b.worker_name === chatCounterpart?.name || b.amount === chatCounterpart?.amount);
+            const matchingBid = bids.find((b) =>
+              chatCounterpart?.workerId
+                ? b.worker_id === chatCounterpart.workerId
+                : b.worker_name === chatCounterpart?.name || b.amount === chatCounterpart?.amount,
+            );
             if (matchingBid) {
               setHireModalData({
                 bidId: matchingBid.id,
@@ -2047,11 +2116,11 @@ export function JobDialog({
           workerName={hireModalData.workerName}
           amount={hireModalData.amount}
           timingText={hireModalData.timingText}
-          onSuccess={() => {
-            setHireModalData(null);
-            onBidSent("Technician hired successfully! Address revealed and booking active.");
-            onClose();
-          }}
+              onSuccess={() => {
+                setHireModalData(null);
+                onBidSent("Provider hired successfully! Address revealed and booking active.");
+                onClose();
+              }}
         />
       )}
     </>

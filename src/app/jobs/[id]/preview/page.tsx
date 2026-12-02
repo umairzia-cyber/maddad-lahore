@@ -3,7 +3,8 @@ import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getCustomerJob } from "@/lib/jobs";
-import { one } from "@/lib/db";
+import { one, isPostgresAvailable } from "@/lib/db";
+import { store } from "@/lib/store";
 import { budgetText, dt } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/ActionForm";
 import { publishJobAction, cancelJobAction } from "../../../actions";
@@ -12,11 +13,13 @@ export const metadata: Metadata = { title: "Preview job" };
 
 export default async function Preview({ params }: { params: { id: string } }) {
   const user = await requireUser();
-  if (!/^[0-9a-f-]{36}$/i.test(params.id)) notFound();
+  if (!params.id || typeof params.id !== "string" || params.id.length < 3) notFound();
   const job = await getCustomerJob(user, params.id);
   if (!job) notFound();
   if (job.status !== "draft") redirect(`/jobs/${job.id}`);
-  const priv = await one<{ address_text: string }>("SELECT address_text FROM job_private WHERE job_id=$1", [job.id]);
+  const priv = (await isPostgresAvailable())
+    ? await one<{ address_text: string }>("SELECT address_text FROM job_private WHERE job_id=$1", [job.id])
+    : (store.jobPrivates.get(job.id) ?? null);
 
   return (
     <div style={{ maxWidth: 680 }}>

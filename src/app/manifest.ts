@@ -6,11 +6,15 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: appName,
     short_name: appName,
-    description: "Open-bid local services marketplace for Lahore",
-    start_url: "/dashboard",
+    description: "Lahore's open local services & gigs marketplace — Har kaam, aasaan.",
+    start_url: "/",
     display: "standalone",
-    background_color: "#f6f7f4",
-    theme_color: "#0b6b4a",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    background_color: "#0b0d14",
+    theme_color: "#6d28d9",
+    icons: [
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/logo-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+    ],
   };
 }

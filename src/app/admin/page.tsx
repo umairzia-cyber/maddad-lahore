@@ -16,9 +16,11 @@ import {
   moderateAction,
   reportNoteAction,
   appealCloseAction,
+  reinstateAndCloseAppealAction,
   identityDecisionAction,
   settingsAction,
   expandJobAction,
+  adminCreditWalletAction,
 } from "../actions";
 import { testSupabaseConnection, getSignups, getJobLeads } from "@/lib/supabase";
 
@@ -73,13 +75,13 @@ export default async function AdminDashboard() {
                   <strong>Reported by:</strong> {r.reporter_name || "User"}
                 </p>
                 {r.details && (
-                  <p style={{ background: "#fff9f8", padding: 8, borderRadius: 8, margin: "6px 0" }}>
+                  <p style={{ background: "var(--bad-soft)", color: "var(--bad-text)", border: "1px solid var(--bad-border)", padding: 10, borderRadius: 8, margin: "6px 0" }}>
                     &ldquo;{r.details}&rdquo;
                   </p>
                 )}
 
                 {r.internal_notes && (
-                  <div style={{ background: "#f2f4f3", padding: 8, borderRadius: 8, margin: "6px 0", fontSize: "0.9rem" }}>
+                  <div style={{ background: "var(--graphite-1)", color: "var(--text)", border: "1px solid var(--line)", padding: 10, borderRadius: 8, margin: "6px 0", fontSize: "0.9rem" }}>
                     <strong>Internal notes:</strong>
                     <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{r.internal_notes}</pre>
                   </div>
@@ -177,17 +179,16 @@ export default async function AdminDashboard() {
                   <span className="meta" style={{ marginInlineStart: "auto" }}>{dt(a.created_at)}</span>
                 </div>
                 {a.status_reason && <p className="hint">Original restriction reason: {a.status_reason}</p>}
-                <p style={{ background: "#fff", padding: 8, borderRadius: 8, margin: "8px 0" }}>
+                <p style={{ background: "var(--graphite-1)", color: "var(--text)", border: "1px solid var(--line)", padding: 10, borderRadius: 8, margin: "8px 0" }}>
                   &ldquo;{a.message}&rdquo;
                 </p>
 
                 <div className="row" style={{ marginTop: 10 }}>
-                  <ActionForm action={moderateAction}>
-                    <input type="hidden" name="targetType" value="user" />
-                    <input type="hidden" name="targetId" value={a.user_id} />
-                    <input type="hidden" name="action" value="reinstate" />
-                    <input type="hidden" name="reason" value="Appeal accepted by moderator" />
-                    <Submit className="btn btn-sm">Reinstate user</Submit>
+                  <ActionForm action={reinstateAndCloseAppealAction}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <input type="hidden" name="userId" value={a.user_id} />
+                    <input type="hidden" name="reason" value="Appeal accepted by moderator — user reinstated" />
+                    <Submit className="btn btn-primary btn-sm">Reinstate &amp; close appeal</Submit>
                   </ActionForm>
 
                   <ActionForm action={appealCloseAction}>
@@ -335,12 +336,57 @@ export default async function AdminDashboard() {
             </div>
 
             <div className="field">
-              <label htmlFor="expand_after_hours">Expand after (hours)</label>
+              <label htmlFor="expand_after_hours">Expand scheduled jobs after (hours)</label>
               <input id="expand_after_hours" name="expand_after_hours" type="number" min={1} max={72} defaultValue={settings.expandAfterHours} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="expand_urgent_minutes">Expand urgent jobs after (minutes)</label>
+              <input id="expand_urgent_minutes" name="expand_urgent_minutes" type="number" min={5} max={240} defaultValue={settings.expandUrgentMinutes} />
+              <p className="hint">Urgent/ASAP Lahore requests widen from 6 km → 10 km → 15 km → All Lahore at this cadence.</p>
+            </div>
+
+            <div className="field">
+              <label htmlFor="commission_rate_bps">Provider hire fee (basis points, 0 = 0% free launch)</label>
+              <input id="commission_rate_bps" name="commission_rate_bps" type="number" min={0} max={2500} defaultValue={settings.commissionRateBps} />
+              <p className="hint">0 = Phase 1 free (0%). 500 = 5% deducted from provider credit wallet on hire, auto-refunded on pre-start cancel.</p>
             </div>
           </div>
 
           <Submit>Save settings</Submit>
+        </ActionForm>
+      </section>
+
+      {/* Provider Credit Wallet Top-Up / Promo Credit Tool */}
+      <section aria-labelledby="wallet-admin-heading" style={{ marginTop: 32 }}>
+        <h2 id="wallet-admin-heading">Provider Credit Wallet — Add Credits</h2>
+        <p className="hint">
+          Manually credit a provider&apos;s prepaid PKR wallet after verifying a JazzCash/EasyPaisa top-up or issuing launch promo credits.
+        </p>
+        <ActionForm action={adminCreditWalletAction} className="card">
+          <div className="grid grid-2">
+            <div className="field">
+              <label htmlFor="wallet-user-id">Provider User ID</label>
+              <input id="wallet-user-id" name="userId" type="text" required placeholder="UUID or store user ID" />
+            </div>
+            <div className="field">
+              <label htmlFor="wallet-amount">Amount (whole PKR)</label>
+              <input id="wallet-amount" name="amountPkr" type="number" min={50} max={500000} step={50} required defaultValue={500} />
+            </div>
+            <div className="field">
+              <label htmlFor="wallet-kind">Credit Type</label>
+              <select id="wallet-kind" name="kind" defaultValue="promo_credit">
+                <option value="topup">Verified Top-Up (JazzCash / EasyPaisa / Bank)</option>
+                <option value="promo_credit">Launch Promo Credit</option>
+                <option value="admin_adjustment">Admin Adjustment</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="wallet-note">Reference / Note</label>
+              <input id="wallet-note" name="note" type="text" required minLength={3} placeholder="e.g. JazzCash TID 123456 or Lahore launch bonus" />
+            </div>
+          </div>
+          <Submit className="btn btn-primary btn-sm">Credit Provider Wallet</Submit>
         </ActionForm>
       </section>
 
@@ -391,7 +437,7 @@ export default async function AdminDashboard() {
         </div>
 
         <p className="hint">
-          Cloud-synced user signups, customer job requests, and technician bids captured in real-time via Supabase PostgreSQL.
+          Cloud-synced user signups, customer requests, and provider quotes captured in real-time via Supabase PostgreSQL.
         </p>
 
         {/* Connection Diagnostics Card */}
@@ -417,7 +463,7 @@ export default async function AdminDashboard() {
           </div>
 
           {supabaseStatus.error && (
-            <div style={{ marginTop: 10, padding: 8, background: "#fff5f5", borderRadius: 6, color: "#e11d48", fontSize: "0.85rem" }}>
+            <div className="msg msg-error" style={{ marginTop: 10 }}>
               <strong>Notice:</strong> {supabaseStatus.error}
             </div>
           )}
@@ -461,7 +507,7 @@ SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOi..."`}
                     <th>Name</th>
                     <th>Phone</th>
                     <th>Role</th>
-                    <th>Trade / Skills</th>
+                    <th>Services / Skills</th>
                     <th>Area</th>
                   </tr>
                 </thead>
@@ -473,7 +519,7 @@ SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOi..."`}
                       <td><code>{s.phone}</code></td>
                       <td>
                         <span className={`pill ${s.role === "technician" ? "pill-warn" : ""}`}>
-                          {s.role === "technician" ? "Technician" : "Customer"}
+                          {s.role === "technician" ? "Provider" : "Customer"}
                         </span>
                       </td>
                       <td>{s.trade || "—"}</td>

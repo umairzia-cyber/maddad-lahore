@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+      - name: Production build check
+        env:
+          SESSION_SECRET: "ci-build-verification-secret-at-least-32-chars-long"
+        run: npm run build
+
+  postgres-migrations:
+    name: PostGIS Migration & Seed Verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: kaam
+          POSTGRES_PASSWORD: kaam_ci_password
+          POSTGRES_DB: kaam
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U kaam -d kaam"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run SQL migrations (0001..0004) & verify idempotency
+        env:
+          DATABASE_URL: postgres://kaam:kaam_ci_password@127.0.0.1:5432/kaam
+        run: |
+          npm run migrate
+          npm run migrate
+          npm run seed

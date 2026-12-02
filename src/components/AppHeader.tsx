@@ -1,11 +1,12 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import SiteNav, { type NavItem } from "@/components/SiteNav";
-import { IconPlus, IconWrench, IconUser, IconLogOut } from "@/components/icons";
+import { IconPlus, IconBriefcase, IconUser, IconLogOut } from "@/components/icons";
 import { logoutAction } from "@/app/actions";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useI18n } from "@/components/maddad/I18nContext";
 
 export interface HeaderUser {
@@ -17,34 +18,50 @@ export interface HeaderUser {
 export function AppHeader({
   user,
   unreadCount = 0,
+  initialTheme = "light",
 }: {
   user: HeaderUser | null;
   unreadCount?: number;
+  initialTheme?: "light" | "dark";
 }) {
   const { locale } = useI18n();
+  const [liveUnread, setLiveUnread] = useState(unreadCount);
+
+  useEffect(() => {
+    setLiveUnread(unreadCount);
+  }, [unreadCount]);
+
+  useEffect(() => {
+    const onUnread = (e: Event) => {
+      const detail = (e as CustomEvent<{ unread?: number }>).detail;
+      if (typeof detail?.unread === "number") setLiveUnread(detail.unread);
+    };
+    window.addEventListener("maddad:unread", onUnread);
+    return () => window.removeEventListener("maddad:unread", onUnread);
+  }, []);
 
   const nav: NavItem[] = [
-    { href: "/", label: locale === "ur" ? "مارکیٹ پلیس" : "Marketplace" },
+    { href: "/", label: locale === "ur" ? "مارکیٹ پلیس" : "Explore" },
     ...(user
       ? ([
           {
             href: "/dashboard",
-            label: locale === "ur" ? "ڈیش بورڈ" : "My Dashboard",
+            label: locale === "ur" ? "میرے کام" : "My Activity",
             match: "prefix" as const,
           },
           ...(user.is_worker
             ? [
                 {
                   href: "/worker/jobs",
-                  label: locale === "ur" ? "ملازمتیں اور کام" : "Jobs & Offers",
+                  label: locale === "ur" ? "کام تلاش کریں" : "Find Work",
                   match: "prefix" as const,
                 },
               ]
             : []),
           {
             href: "/notifications",
-            label: locale === "ur" ? "اطلاعات" : "Notifications",
-            count: unreadCount,
+            label: locale === "ur" ? "اطلاعات" : "Alerts",
+            count: liveUnread,
             match: "prefix" as const,
           },
           {
@@ -56,37 +73,46 @@ export function AppHeader({
             ? [
                 {
                   href: "/admin",
-                  label: locale === "ur" ? "ماڈریشن" : "Moderation",
+                  label: locale === "ur" ? "ماڈریشن" : "Admin",
                   match: "prefix" as const,
                 },
               ]
             : []),
         ] as NavItem[])
-      : []),
-    {
-      href: "/safety",
-      label: locale === "ur" ? "سیفٹی گائیڈ" : "Trust & Safety",
-      match: "prefix" as const,
-    },
-    {
-      href: "/payments",
-      label: locale === "ur" ? "طریقہ کار" : "How it works",
-      match: "prefix" as const,
-    },
+      : [
+          {
+            href: "/payments",
+            label: locale === "ur" ? "طریقہ کار" : "How it works",
+            match: "prefix" as const,
+          },
+          {
+            href: "/safety",
+            label: locale === "ur" ? "سیفٹی" : "Safety",
+            match: "prefix" as const,
+          },
+        ]),
   ];
 
   return (
-    <header className="app-header notranslate" translate="no">
+    <header className="app-header">
       <div className="header-inner">
-        <Link href="/" className="brand-badge" aria-label={locale === "ur" ? "مددگار ہوم" : "Madadgaar home"}>
+        <Link
+          href="/"
+          className="brand-badge notranslate"
+          translate="no"
+          aria-label={locale === "ur" ? "مددگار ہوم" : "Madadgaar home"}
+        >
           <div className="brand-avatar" aria-hidden="true">
-            مددگار
+            <img src="/logo-icon.png" alt="" width={40} height={40} className="brand-avatar-img" />
           </div>
-          <div className="brand-title">
-            <span>Madadgaar</span>
-            <span className="brand-urdu hide-sm" lang="ur">
-              مددگار
-            </span>
+          <div>
+            <div className="brand-title">
+              <span className="brand-wordmark">madadgaar</span>
+              <span className="brand-urdu hide-sm" lang="ur">
+                مددگار
+              </span>
+            </div>
+            <span className="brand-tag">Lahore · Har kaam, aasaan.</span>
           </div>
         </Link>
 
@@ -95,40 +121,41 @@ export function AppHeader({
         </Suspense>
 
         <div className="header-actions">
+          <ThemeToggle initialTheme={initialTheme} />
           <LanguageToggle />
 
           <Link
-            href="/?view=post"
+            href="/jobs/new"
             className="btn btn-primary btn-sm"
-            aria-label={locale === "ur" ? "کام پوسٹ کریں" : "Post a job"}
+            aria-label={locale === "ur" ? "کام پوسٹ کریں" : "Post a request"}
           >
             <IconPlus size={16} aria-hidden="true" />
-            <span className="hide-sm">{locale === "ur" ? "کام پوسٹ کریں" : "Post a job"}</span>
+            <span className="hide-sm">{locale === "ur" ? "کام پوسٹ کریں" : "Post a request"}</span>
           </Link>
 
           {user?.is_worker ? (
             <Link
               href="/worker/profile"
-              className="btn btn-sm"
-              aria-label={locale === "ur" ? "میری کاریگر پروفائل" : "My technician profile"}
+              className="btn btn-sm hide-sm"
+              aria-label={locale === "ur" ? "سروس پروفائل" : "Provider profile"}
             >
-              <IconWrench size={16} aria-hidden="true" />
-              <span className="btn-label-long" aria-hidden="true">
-                {locale === "ur" ? "میری کاریگر پروفائل" : "My technician profile"}
+              <IconBriefcase size={15} aria-hidden="true" />
+              <span className="btn-label-long">
+                {locale === "ur" ? "سروس پروفائل" : "Provider Profile"}
               </span>
             </Link>
-          ) : (
+          ) : !user ? (
             <Link
               href="/?view=join"
-              className="btn btn-sm"
-              aria-label={locale === "ur" ? "بطور کاریگر شامل ہوں" : "Join as a technician"}
+              className="btn btn-sm hide-sm"
+              aria-label={locale === "ur" ? "اپنی سروس پیش کریں" : "Offer your services"}
             >
-              <IconWrench size={16} aria-hidden="true" />
-              <span className="btn-label-long" aria-hidden="true">
-                {locale === "ur" ? "بطور کاریگر شامل ہوں" : "Join as a technician"}
+              <IconBriefcase size={15} aria-hidden="true" />
+              <span className="btn-label-long">
+                {locale === "ur" ? "اپنی سروس پیش کریں" : "Offer Services"}
               </span>
             </Link>
-          )}
+          ) : null}
 
           {user ? (
             <form action={logoutAction}>
@@ -143,7 +170,7 @@ export function AppHeader({
             </form>
           ) : (
             <Link
-              href="/?view=signin"
+              href="/login"
               className="btn btn-ghost btn-sm"
               aria-label={locale === "ur" ? "لاگ اِن" : "Sign in"}
             >

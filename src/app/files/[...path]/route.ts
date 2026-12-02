@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { one } from "@/lib/db";
+import { one, isPostgresAvailable } from "@/lib/db";
 import { getPrivate } from "@/lib/storage";
 import { readIdentityDocument } from "@/lib/admin";
 import { log } from "@/lib/logger";
+import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -45,14 +46,25 @@ export async function GET(
       }
 
       const isOpenJob = photo.status === "open";
+      const isDraftJob = photo.status === "draft";
       const isOwner = Boolean(user && user.id === photo.customer_id);
-      const isAdmin = Boolean(user && user.is_admin);
-      const isBidder = user ? (await one("SELECT 1 FROM bids WHERE job_id=$1 AND worker_id=$2", [photo.job_id, user.id])) !== null : false;
-      const isEligibleWorker = Boolean(user && user.is_worker);
+      const isAdmin = Boolean(user && user.is_admin && user.account_status === "active");
+      const isBookingParticipant =
+        user && user.account_status === "active"
+          ? (await one(
+              `SELECT 1 FROM bookings WHERE job_id=$1 AND (customer_id=$2 OR worker_id=$2) LIMIT 1`,
+              [photo.job_id, user.id],
+            )) !== null
+          : false;
 
-      // Open jobs have photos viewable by visitors/workers to evaluate work (EXIF location is stripped at upload).
-      // Non-open (awarded, completed, cancelled) jobs are restricted to participants and moderators.
-      if (!isOpenJob && !isOwner && !isAdmin && !isBidder && !isEligibleWorker) {
+      // Draft photos are strictly private to the owner and active admins.
+      // Open jobs have EXIF-stripped photos viewable by visitors/workers to evaluate work.
+      // Non-open jobs (awarded, in_progress, completed, cancelled, etc.) are restricted to owner, active booking party, and active admins.
+      if (isDraftJob) {
+        if (!isOwner && !isAdmin) {
+          return new NextResponse(user ? "Forbidden" : "Unauthorized", { status: user ? 403 : 401 });
+        }
+      } else if (!isOpenJob && !isOwner && !isAdmin && !isBookingParticipant) {
         return new NextResponse(user ? "Forbidden" : "Unauthorized", { status: user ? 403 : 401 });
       }
 
@@ -85,6 +97,48 @@ export async function GET(
         headers: {
           "Content-Type": photo.mime_type,
           "Cache-Control": "private, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    if (kind === "worker-avatar") {
+      // Strictly respects female-safe hide_avatar_publicly toggle (only the provider themselves may preview when hidden)
+      const isSelf = Boolean(user && user.id === id);
+      let storageKey: string | null = null;
+      let mimeType: string | null = null;
+
+      if (!(await isPostgresAvailable())) {
+        const u = store.users.get(id);
+        const wp = store.workerProfiles.get(id);
+        if (u && !u.deleted_at && u.account_status === "active" && wp?.avatar_storage_key) {
+          if (!wp.hide_avatar_publicly || isSelf) {
+            storageKey = wp.avatar_storage_key;
+            mimeType = wp.avatar_mime_type || "image/jpeg";
+          }
+        }
+      } else {
+        const row = await one<{ avatar_storage_key: string | null; avatar_mime_type: string | null; hide_avatar_publicly: boolean }>(
+          `SELECT wp.avatar_storage_key, wp.avatar_mime_type, wp.hide_avatar_publicly
+           FROM worker_profiles wp
+           JOIN users u ON u.id = wp.user_id
+           WHERE wp.user_id = $1 AND u.account_status = 'active' AND u.deleted_at IS NULL`,
+          [id],
+        );
+        if (row?.avatar_storage_key && (!row.hide_avatar_publicly || isSelf)) {
+          storageKey = row.avatar_storage_key;
+          mimeType = row.avatar_mime_type || "image/jpeg";
+        }
+      }
+
+      if (!storageKey || !mimeType) {
+        return new NextResponse("Not Found", { status: 404 });
+      }
+      const data = await getPrivate(storageKey);
+      return new NextResponse(data as unknown as BodyInit, {
+        headers: {
+          "Content-Type": mimeType,
+          "Cache-Control": "private, max-age=1800",
           "X-Content-Type-Options": "nosniff",
         },
       });

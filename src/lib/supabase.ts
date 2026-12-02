@@ -196,12 +196,11 @@ export interface SignupRecord {
 export async function collectSignup(data: SignupRecord): Promise<{ ok: boolean; error?: string }> {
   const client = getSupabaseClient();
   if (!client) {
-    console.log("[Data Collection] Supabase not configured. Signup recorded in memory:", {
-      name: data.name,
-      phone: data.phone,
+    console.log("[Data Collection] Supabase not configured. Signup recorded locally:", {
       role: data.role,
       trade: data.trade,
       area: data.area,
+      phone: maskPhoneForAnalytics(data.phone),
       timestamp: new Date().toISOString(),
     });
     return { ok: true };
@@ -211,7 +210,8 @@ export async function collectSignup(data: SignupRecord): Promise<{ ok: boolean; 
     const { error } = await client.from("signups").insert([
       {
         full_name: data.name,
-        phone: data.phone,
+        // PRIVACY ENFORCEMENT: Mask phone consistently across all third-party telemetry tables
+        phone: maskPhoneForAnalytics(data.phone) || "***",
         role: data.role,
         trade: data.trade || null,
         area: data.area || null,

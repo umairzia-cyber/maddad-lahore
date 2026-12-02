@@ -8,6 +8,8 @@ export type Settings = {
   jobExpiryDays: number;
   minBidsTarget: number;
   expandAfterHours: number;
+  expandUrgentMinutes: number;
+  commissionRateBps: number;
 };
 
 /** Runtime settings: admin-editable values in app_settings override env defaults. */
@@ -21,6 +23,8 @@ export async function getSettings(): Promise<Settings> {
       jobExpiryDays: Number(store.appSettings.get("job_expiry_days") ?? defaults.jobExpiryDays),
       minBidsTarget: Number(store.appSettings.get("min_bids_target") ?? defaults.minBidsTarget),
       expandAfterHours: Number(store.appSettings.get("expand_after_hours") ?? defaults.expandAfterHours),
+      expandUrgentMinutes: Number(store.appSettings.get("expand_urgent_minutes") ?? defaults.expandUrgentMinutes),
+      commissionRateBps: Number(store.appSettings.get("commission_rate_bps") ?? defaults.commissionRateBps),
     };
   }
   const rows = await q<{ key: string; value: string }>("SELECT key, value FROM app_settings");
@@ -33,6 +37,8 @@ export async function getSettings(): Promise<Settings> {
     jobExpiryDays: Number(m.get("job_expiry_days") ?? defaults.jobExpiryDays),
     minBidsTarget: Number(m.get("min_bids_target") ?? defaults.minBidsTarget),
     expandAfterHours: Number(m.get("expand_after_hours") ?? defaults.expandAfterHours),
+    expandUrgentMinutes: Number(m.get("expand_urgent_minutes") ?? defaults.expandUrgentMinutes),
+    commissionRateBps: Number(m.get("commission_rate_bps") ?? defaults.commissionRateBps),
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, IBM_Plex_Sans_Arabic, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import { appName } from "@/lib/config";
 import { cookies } from "next/headers";
@@ -9,30 +10,54 @@ import { store } from "@/lib/store";
 import { I18nProvider } from "@/components/maddad/I18nContext";
 import { AppHeader } from "@/components/AppHeader";
 import { SkipLink } from "@/components/SkipLink";
-import { TrustStrip } from "@/components/TrustStrip";
 import { SiteFooter } from "@/components/SiteFooter";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { RealtimeListener } from "@/components/RealtimeListener";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const ibmUrdu = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ibm-urdu",
+  display: "swap",
+});
+
+const bricolageBrand = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  variable: "--font-brand",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: { default: `${appName} – Lahore Local Services Marketplace`, template: `%s · ${appName}` },
+  title: { default: `${appName} – Lahore Local Services & Gigs Marketplace`, template: `%s · ${appName}` },
   description:
-    "Lahore's trusted local services marketplace. Request home repairs, hire verified technicians, offer professional services, and discover skilled work across Lahore.",
+    "Lahore's open local marketplace for everyday services and gigs — home salon & mehndi, maids, darzi, tutoring, shifting, events, repairs, and more with privacy-first address protection.",
   manifest: "/manifest.webmanifest",
   robots: { index: true, follow: true },
-  other: {
-    google: "notranslate",
-  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#050507",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F8F7FC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0D14" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = cookies();
   const cookieLocale = cookieStore.get("maddad_locale")?.value;
   const locale: Locale = cookieLocale === "ur" ? "ur" : "en";
+  const cookieTheme = cookieStore.get("maddad_theme")?.value;
+  const theme: "light" | "dark" = cookieTheme === "light" ? "light" : "dark";
   const user = await getUser();
 
   let unreadCount = 0;
@@ -46,26 +71,32 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang={locale} dir={LOCALE_DIR[locale]} className="notranslate" translate="no">
-      <head>
-        <meta name="google" content="notranslate" />
-      </head>
-      <body className="notranslate" translate="no">
+    <html
+      lang={locale}
+      dir={LOCALE_DIR[locale]}
+      data-theme={theme}
+      className={`${inter.variable} ${ibmUrdu.variable} ${bricolageBrand.variable}`}
+    >
+      <body>
         <I18nProvider initialLocale={locale}>
           <SkipLink />
+          <RealtimeListener enabled={Boolean(user)} />
           <div className="app-wrap">
             <div className="app-canvas">
-              <AppHeader user={user} unreadCount={unreadCount} />
-
-              <TrustStrip />
+              <AppHeader user={user} unreadCount={unreadCount} initialTheme={theme} />
 
               <main id="main" tabIndex={-1}>
                 {children}
               </main>
 
-              <SiteFooter />
+              <SiteFooter initialTheme={theme} />
             </div>
           </div>
+          <MobileBottomNav
+            signedIn={Boolean(user)}
+            isWorker={Boolean(user?.is_worker)}
+            initialUnread={unreadCount}
+          />
         </I18nProvider>
       </body>
     </html>

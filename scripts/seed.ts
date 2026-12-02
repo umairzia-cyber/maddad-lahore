@@ -35,8 +35,34 @@ async function main() {
   const city = (await pool.query(
     `INSERT INTO cities (slug, name, active) VALUES ('lahore','Lahore',true)
      ON CONFLICT (slug) DO UPDATE SET active=true RETURNING id`)).rows[0].id;
-  await pool.query(`INSERT INTO service_categories (slug, name, name_ur, sort_order) VALUES ('plumbing','Plumbing','پلمبنگ',1),('electrical','Electrical','الیکٹریکل',2)
-    ON CONFLICT (slug) DO NOTHING`);
+  await pool.query(`UPDATE service_categories sc
+    SET slug = sc.slug || '-legacy-' || sc.id::text
+    FROM (VALUES
+      (1, 'plumbing'),(2, 'electrical'),(3, 'home-repairs'),(4, 'appliances'),(5, 'carpentry'),
+      (6, 'painting'),(7, 'education'),(8, 'jobs-work'),(9, 'beauty-salon'),(10, 'home-care'),
+      (11, 'tailoring'),(12, 'moving-delivery'),(13, 'events-catering'),(14, 'auto-mechanics'),
+      (15, 'digital-tech'),(16, 'other-services')
+    ) AS canon(id, slug)
+    WHERE sc.slug = canon.slug AND sc.id <> canon.id`);
+  await pool.query(`INSERT INTO service_categories (id, slug, name, name_ur, sort_order, active) VALUES
+    (9,  'beauty-salon','Home Salon, Mehndi & Makeup','ہوم سیلون، مہندی و میک اپ',1,true),
+    (10, 'home-care','Maids, Cleaning & Home Help','ملازمہ، صفائی و گھریلو مدد',2,true),
+    (11, 'tailoring','Tailoring & Stitching (Darzi)','درزی و سلائی کڑھائی',3,true),
+    (7,  'education','Tutoring & Home Tuition','ٹیوشن، قرآن و تعلیم',4,true),
+    (12, 'moving-delivery','Moving, Shifting & Delivery','شفٹنگ، لوڈر و ڈلیوری',5,true),
+    (13, 'events-catering','Events, Catering & Photography','ایونٹس، کیٹرنگ و فوٹوگرافی',6,true),
+    (4,  'appliances','AC, Fridge & Appliances','اے سی، فریج و اپلائنسز',7,true),
+    (1,  'plumbing','Plumbing','پلمبنگ و سینیٹری',8,true),
+    (2,  'electrical','Electrical','الیکٹریکل و یو پی ایس',9,true),
+    (5,  'carpentry','Carpentry & Furniture','کارپینٹری و فرنیچر',10,true),
+    (6,  'painting','Painting & Renovation','پینٹنگ و تزئین',11,true),
+    (3,  'home-repairs','Home Repairs & Handyman','گھریلو مرمت و ہینڈی مین',12,true),
+    (14, 'auto-mechanics','Car & Bike Services','کار واش و مکینک سروس',13,true),
+    (15, 'digital-tech','IT, Design & Digital Help','کمپیوٹر، ڈیزائن و آئی ٹی',14,true),
+    (8,  'jobs-work','Local Jobs, Staff & Gigs','مقامی ملازمتیں، ڈرائیور و گگز',15,true),
+    (16, 'other-services','General Help & Other','دیگر مقامی سروسز و مدد',16,true)
+    ON CONFLICT (id) DO UPDATE SET slug=EXCLUDED.slug, name=EXCLUDED.name, name_ur=EXCLUDED.name_ur, sort_order=EXCLUDED.sort_order, active=true`);
+  await pool.query(`SELECT setval(pg_get_serial_sequence('service_categories', 'id'), COALESCE((SELECT MAX(id) FROM service_categories), 1), true)`);
   for (const [name, ur, lat, lng] of AREAS)
     await pool.query(
       `INSERT INTO service_areas (city_id, name, name_ur, centroid) VALUES ($1,$2,$3, ST_SetSRID(ST_MakePoint($5,$4),4326)::geography)

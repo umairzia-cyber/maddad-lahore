@@ -8,6 +8,7 @@ import { notify } from "./notify";
 import { audit } from "./audit";
 import { rateLimit } from "./ratelimit";
 import { store } from "./store";
+import { refundHireFeeIfCharged } from "./wallet";
 
 export type Booking = {
   id: string; job_id: string; customer_id: string; worker_id: string; status: JobStatus; amount: number;
@@ -19,7 +20,10 @@ export type Booking = {
 const BOOKING_SQL = `
   SELECT b.id, b.job_id, b.customer_id, b.worker_id, b.status, bd.amount, b.selected_at, b.started_at,
          b.completion_requested_at, b.completed_at, j.title, cu.display_name AS customer_name,
-         wu.display_name AS worker_name, cu.phone AS customer_phone, wu.phone AS worker_phone, b.completion_code_attempts
+         wu.display_name AS worker_name,
+         CASE WHEN b.status IN ('awarded','in_progress','completion_requested','disputed') THEN cu.phone ELSE NULL END AS customer_phone,
+         CASE WHEN b.status IN ('awarded','in_progress','completion_requested','disputed') THEN wu.phone ELSE NULL END AS worker_phone,
+         b.completion_code_attempts
   FROM bookings b JOIN jobs j ON j.id=b.job_id JOIN bids bd ON bd.id=b.accepted_bid_id
   JOIN users cu ON cu.id=b.customer_id JOIN users wu ON wu.id=b.worker_id`;
 
@@ -88,9 +92,10 @@ export async function progress(user: SessionUser, bookingId: string, action: Act
         break;
       case "request_completion": {
         if (role !== "worker") throw new AppError("Only the selected worker can do this.", "forbidden");
+        const wasAlreadyRequested = b.status === "completion_requested";
         if (b.status === "in_progress") {
           await move(c, b, "completion_requested", "worker", user.id);
-        } else if (b.status !== "completion_requested") {
+        } else if (!wasAlreadyRequested) {
           throw new AppError(`Cannot request completion when booking is ${b.status}.`);
         }
         const entered = (code ?? "").trim();
@@ -112,7 +117,9 @@ export async function progress(user: SessionUser, bookingId: string, action: Act
           const remaining = Math.max(0, 3 - newAttempts);
           codeError = `Incorrect completion code. ${remaining > 0 ? `${remaining} tr${remaining === 1 ? "y" : "ies"} remaining.` : "Maximum 3 tries reached. Customer must confirm completion."}`;
         }
-        await nt("completion_requested", "Worker says the job is done", "Please confirm completion, or report a problem.");
+        if (!wasAlreadyRequested) {
+          await nt("completion_requested", "Worker says the job is done", "Please confirm completion, or report a problem.");
+        }
         break;
       }
       case "confirm":
@@ -124,6 +131,17 @@ export async function progress(user: SessionUser, bookingId: string, action: Act
         if (role !== "customer") throw new AppError("Only the customer can do this.", "forbidden");
         await move(c, b, "in_progress", "customer", user.id, "customer marked not finished");
         await nt("not_finished", "Customer says work is not finished", "The customer marked the job as still in progress.");
+        break;
+      case "cancel":
+        await move(c, b, "cancelled", role, user.id, `${role} cancelled booking before work started`);
+        await refundHireFeeIfCharged(b.worker_id, b.id, `${role} cancelled booking before work started`, c);
+        await nt(
+          "cancelled",
+          "Booking cancelled",
+          role === "customer"
+            ? "The customer cancelled this booking before work started."
+            : "The provider cancelled this booking before work started.",
+        );
         break;
       default:
         throw new AppError("Invalid action.");
@@ -137,18 +155,28 @@ export async function progress(user: SessionUser, bookingId: string, action: Act
 
 export async function reportProblem(user: SessionUser, bookingId: string, details: string): Promise<void> {
   await rateLimit(`booking_dispute:${user.id}`, 10, 86400);
+  const cleanDetails = (details ?? "").trim().slice(0, 1500);
+  if (cleanDetails.length < 5) {
+    throw new AppError("Please describe the problem in at least 5 characters.");
+  }
 
   if (!(await isPostgresAvailable())) {
-    store.reportProblem(user.id, bookingId, details);
+    store.reportProblem(user.id, bookingId, cleanDetails);
     return;
   }
 
   await tx(async (c) => {
     const { b, role } = await loadParticipant(c, user, bookingId);
     assertTransition(b.status, "disputed", role);
-    await move(c, b, "disputed", role, user.id, details);
-    await q(`INSERT INTO reports (reporter_id, target_type, target_id, category, details) VALUES ($1,'booking',$2,'dispute',$3)`,
-      [user.id, bookingId, details], c);
+    await move(c, b, "disputed", role, user.id, cleanDetails);
+    // report_category enum does not contain 'dispute'; record under 'other' with dispute context.
+    await q(
+      `INSERT INTO reports (reporter_id, target_type, target_id, category, details)
+       VALUES ($1,'booking',$2,'other',$3)
+       ON CONFLICT (reporter_id, target_type, target_id, category) WHERE status = 'open' DO NOTHING`,
+      [user.id, bookingId, `[Booking dispute] ${cleanDetails}`.slice(0, 1500)],
+      c,
+    );
     await notify(other(b, user.id), "booking_disputed", "Problem reported on booking",
       "A problem was reported. The booking is marked disputed and will be reviewed by a moderator.",
       { type: "job", id: b.job_id }, c);

@@ -146,7 +146,7 @@ export function ReportModal({
 
           <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-2)", lineHeight: 1.5 }}>
             {locale === "ur"
-              ? "اگر کسی کاریگر یا کسٹمر نے غیر مناسب رویہ اختیار کیا ہو، وقت پر نہ آیا ہو، یا غلط ریٹ طلب کیا ہو، تو یہاں درج کریں۔ آپ کی شناخت رازداری میں رکھی جاتی ہے۔"
+              ? "اگر کسی صارف یا سروس فراہم کنندہ نے غیر مناسب رویہ اختیار کیا ہو، وقت پر نہ آیا ہو، یا غلط ریٹ طلب کیا ہو، تو یہاں درج کریں۔ آپ کی شناخت رازداری میں رکھی جاتی ہے۔"
               : "Let us know if you experienced a no-show, harassment, misleading quotes, or safety concerns. Reports are reviewed by human moderators in Lahore."}
           </p>
 
@@ -192,8 +192,8 @@ export function ReportModal({
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder={
                   locale === "ur"
-                    ? "مثلاً: کاریگر نے فون پر طے شدہ ریٹ سے زیادہ رقم کا مطالبہ کیا..."
-                    : "e.g. Technician arrived late, demanded additional cash payment above the accepted bid..."
+                    ? "مثلاً: طے شدہ وقت پر نہیں آئے یا طے شدہ ریٹ سے زیادہ رقم کا مطالبہ کیا..."
+                    : "e.g. Did not arrive at the agreed time, or demanded extra payment above the accepted quote..."
                 }
                 style={{ padding: "10px 14px", fontSize: "0.9rem" }}
                 maxLength={1500}

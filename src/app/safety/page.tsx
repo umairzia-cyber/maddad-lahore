@@ -4,8 +4,8 @@ import { appName } from "@/lib/config";
 import { IconShieldCheck, IconLock, IconMapPin, IconAlertCircle, IconCheck } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "Trust & Safety Guide · Maddadgaar Lahore",
-  description: "Essential safety advice for hiring technicians, requesting home repairs, and booking services locally across Lahore.",
+  title: "Trust & Safety Guide · Madadgaar Lahore",
+  description: "Practical safety advice for booking everyday local services, home visits, tutors, shifting, and gigs across Lahore.",
 };
 
 export default function SafetyPage() {
@@ -27,7 +27,7 @@ export default function SafetyPage() {
         </div>
 
         <p style={{ fontSize: "1.05rem", lineHeight: 1.65, color: "var(--text-2)", marginBottom: 28 }}>
-          {appName} is built on community transparency, strict data privacy, and direct communication. Whether you are booking a plumber in Gulberg, hiring an electrician in DHA, or finding carpentry work in Model Town, following these practical guidelines ensures a smooth, secure service experience.
+          {appName} is built on community transparency, strict address privacy, and direct communication. Whether you are booking a home mehndi artist in DHA, hiring a darzi in Johar Town, finding an O-Level tutor in Model Town, arranging house shifting in Gulberg, or booking a repair, these practical guidelines keep every booking smooth and safe.
         </p>
 
         <div style={{ display: "grid", gap: 24, marginBottom: 32 }}>
@@ -35,10 +35,10 @@ export default function SafetyPage() {
           <div style={{ padding: 20, background: "var(--graphite-2)", borderRadius: "var(--r-sm)", border: "1px solid var(--line-soft)" }}>
             <h2 style={{ fontSize: "1.18rem", margin: "0 0 8px", fontFamily: "var(--font-serif)", display: "flex", alignItems: "center", gap: 8 }}>
               <IconMapPin size={20} style={{ color: "var(--violet-500)" }} />
-              1. Agree on Scope of Work &amp; Pricing Upfront
+              1. Agree on Scope &amp; Pricing Upfront
             </h2>
             <p style={{ margin: 0, color: "var(--text-2)", lineHeight: 1.6, fontSize: "0.93rem" }}>
-              Before work begins, clarify the exact repair needed, whether replacement parts are included in the quote, and the labor fee. For home service visits, ensure an adult is present at the premises when the technician arrives.
+              Before work starts, confirm exactly what is included in the agreed price (e.g. fabric/accessories, loading helpers, lesson hours, cleaning supplies, or replacement parts). For home visits, ensure an adult family member is present when the provider arrives.
             </p>
           </div>
 
@@ -46,10 +46,10 @@ export default function SafetyPage() {
           <div style={{ padding: 20, background: "var(--graphite-2)", borderRadius: "var(--r-sm)", border: "1px solid var(--line-soft)" }}>
             <h2 style={{ fontSize: "1.18rem", margin: "0 0 8px", fontFamily: "var(--font-serif)", display: "flex", alignItems: "center", gap: 8 }}>
               <IconCheck size={20} style={{ color: "var(--ok)" }} />
-              2. Inspect &amp; Test Before Settling Payment
+              2. Review the Completed Service Before Settling Payment
             </h2>
             <p style={{ margin: 0, color: "var(--text-2)", lineHeight: 1.6, fontSize: "0.93rem" }}>
-              Always inspect repairs and workmanship thoroughly before making payment. Test water flow, pipe joints, circuit breakers, AC cooling, or finish quality in the presence of the technician before settling the bill.
+              Always check the finished work — whether stitched suits, shifted furniture, deep cleaning, a trial tuition class, or a home repair — before sharing your 4-digit completion code and settling the bill.
             </p>
           </div>
 

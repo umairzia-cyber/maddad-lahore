@@ -32,22 +32,24 @@ interface AuthViewProps {
   showToast?: (msg: string) => void;
 }
 
-const LAHORE_AREAS = [
-  "Gulberg",
-  "DHA Defence",
-  "Cantt",
-  "Johar Town",
-  "Model Town",
-  "Bahria Town",
-  "Wapda Town",
-  "Faisal Town",
-  "Garden Town",
-  "Allama Iqbal Town",
-  "Shadman",
-  "Cavalry Ground",
-  "Askari",
-  "Samanabad",
-  "Township",
+const LAHORE_AREA_OPTIONS: Array<{ id: number; name: string; lat: number; lng: number }> = [
+  { id: 1, name: "Gulberg", lat: 31.512, lng: 74.344 },
+  { id: 2, name: "DHA Phase 5", lat: 31.477, lng: 74.4 },
+  { id: 3, name: "DHA Phase 6", lat: 31.465, lng: 74.43 },
+  { id: 4, name: "Johar Town", lat: 31.4697, lng: 74.2728 },
+  { id: 5, name: "Model Town", lat: 31.4826, lng: 74.3239 },
+  { id: 6, name: "Bahria Town", lat: 31.3653, lng: 74.186 },
+  { id: 7, name: "Wapda Town", lat: 31.4417, lng: 74.2658 },
+  { id: 8, name: "Faisal Town", lat: 31.485, lng: 74.3 },
+  { id: 9, name: "Garden Town", lat: 31.498, lng: 74.33 },
+  { id: 10, name: "Lahore Cantt", lat: 31.529, lng: 74.39 },
+  { id: 11, name: "Allama Iqbal Town", lat: 31.505, lng: 74.29 },
+  { id: 12, name: "Samanabad", lat: 31.54, lng: 74.3 },
+  { id: 13, name: "Shadman", lat: 31.538, lng: 74.332 },
+  { id: 14, name: "Township", lat: 31.435, lng: 74.3 },
+  { id: 15, name: "Valencia Town", lat: 31.432, lng: 74.256 },
+  { id: 16, name: "Askari 10", lat: 31.493, lng: 74.402 },
+  { id: 20, name: "Cavalry Ground", lat: 31.51, lng: 74.38 },
 ];
 
 export function AuthView({
@@ -73,11 +75,13 @@ export function AuthView({
 
   // Form fields
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState(() => {
+  const [phone, setPhone] = useState<string>(() => {
     if (initialPhone) return initialPhone;
     if (typeof window !== "undefined") {
       try {
-        const raw = sessionStorage.getItem("maddad_guest_draft_job_v1");
+        const raw =
+          sessionStorage.getItem("maddad_guest_draft_job_v2") ||
+          sessionStorage.getItem("maddad_guest_draft_job_v1");
         if (raw) {
           const d = JSON.parse(raw);
           if (d?.contactPhone) return d.contactPhone;
@@ -87,13 +91,73 @@ export function AuthView({
     return "";
   });
   const [role, setRole] = useState<"customer" | "worker">(initialRole);
-  const [trade, setTrade] = useState<"plumbing" | "electrical" | "both">("plumbing");
-  const [area, setArea] = useState<string>("Gulberg");
+  const [selectedCategories, setSelectedCategories] = useState<number[]>([9]);
+  const [selectedAreaIds, setSelectedAreaIds] = useState<number[]>([1]);
+  const [geoPicking, setGeoPicking] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(true);
 
+  const toggleSignupArea = (id: number) => {
+    setSelectedAreaIds((prev) =>
+      prev.includes(id) ? (prev.length > 1 ? prev.filter((x) => x !== id) : prev) : [...prev, id],
+    );
+  };
+
+  const handleAutoPickNearestAreas = () => {
+    if (!navigator.geolocation) {
+      notify(locale === "ur" ? "مقام کی سہولت دستیاب نہیں۔" : "Location is not available on this device.");
+      return;
+    }
+    setGeoPicking(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoPicking(false);
+        const la = pos.coords.latitude;
+        const ln = pos.coords.longitude;
+        const nearest = [...LAHORE_AREA_OPTIONS]
+          .sort((a, b) => ((a.lat - la) ** 2 + (a.lng - ln) ** 2) - ((b.lat - la) ** 2 + (b.lng - ln) ** 2))
+          .slice(0, 3)
+          .map((a) => a.id);
+        if (nearest.length > 0) {
+          setSelectedAreaIds(nearest);
+          notify(locale === "ur" ? "آپ کے قریبی 3 علاقے منتخب ہو گئے!" : "Auto-selected your 3 nearest Lahore areas!");
+        }
+      },
+      () => {
+        setGeoPicking(false);
+        notify(locale === "ur" ? "مقام کی اجازت نہیں ملی — علاقے خود چنیں۔" : "Location declined — pick your areas below.");
+      },
+      { enableHighAccuracy: false, timeout: 8000 },
+    );
+  };
+
+  const ALL_CATEGORIES = [
+    { id: 9, en: "Home Salon & Mehndi", ur: "ہوم سیلون و مہندی" },
+    { id: 10, en: "Maids & Cleaning", ur: "ملازمہ و صفائی" },
+    { id: 11, en: "Tailoring (Darzi)", ur: "درزی و سلائی" },
+    { id: 7, en: "Tutoring & Tuition", ur: "ٹیوشن و تعلیم" },
+    { id: 12, en: "Moving & Shifting", ur: "شفٹنگ و لوڈر" },
+    { id: 13, en: "Events & Catering", ur: "ایونٹس و کیٹرنگ" },
+    { id: 4, en: "AC & Appliances", ur: "اے سی / اپلائنسز" },
+    { id: 1, en: "Plumbing", ur: "پلمبنگ" },
+    { id: 2, en: "Electrical", ur: "الیکٹریکل" },
+    { id: 5, en: "Carpentry", ur: "کارپینٹری" },
+    { id: 6, en: "Painting", ur: "پینٹنگ" },
+    { id: 3, en: "Home Repairs", ur: "گھریلو مرمت" },
+    { id: 14, en: "Car & Bike", ur: "کار و بائیک" },
+    { id: 15, en: "IT & Digital", ur: "کمپیوٹر و آئی ٹی" },
+    { id: 8, en: "Local Jobs & Gigs", ur: "مقامی جابز و گگز" },
+    { id: 16, en: "General Help", ur: "دیگر سروسز" },
+  ];
+
+  const toggleCategory = (id: number) => {
+    setSelectedCategories((prev) =>
+      prev.includes(id) ? (prev.length > 1 ? prev.filter((x) => x !== id) : prev) : [...prev, id],
+    );
+  };
+
   useEffect(() => {
-    if (initialPhone && !phone) {
-      setPhone(initialPhone);
+    if (initialPhone) {
+      setPhone((prev) => prev || initialPhone);
     }
   }, [initialPhone]);
 
@@ -155,8 +219,12 @@ export function AuthView({
     fd.set("phone", phone.trim());
     fd.set("channel", channel);
     fd.set("role", role);
-    fd.set("trade", trade);
-    fd.set("area", area);
+    const tradeLabel = selectedCategories.map((id) => ALL_CATEGORIES.find((t) => t.id === id)?.en || "").filter(Boolean).join(", ");
+    fd.set("trade", tradeLabel || "General Help");
+    for (const cid of selectedCategories) fd.append("categoryIds", String(cid));
+    for (const aid of selectedAreaIds) fd.append("areaIds", String(aid));
+    const areaLabel = selectedAreaIds.map((id) => LAHORE_AREA_OPTIONS.find((a) => a.id === id)?.name || "").filter(Boolean).join(", ");
+    fd.set("area", areaLabel || "Gulberg");
 
     const res = await signUpAction(null, fd);
     setBusy(false);
@@ -218,8 +286,12 @@ export function AuthView({
     if (mode === "signup") {
       fd.set("name", name.trim());
       fd.set("role", role);
-      fd.set("trade", trade);
-      fd.set("area", area);
+      const tradeLabel = selectedCategories.map((id) => ALL_CATEGORIES.find((t) => t.id === id)?.en || "").filter(Boolean).join(", ");
+      fd.set("trade", tradeLabel || "General Help");
+      for (const cid of selectedCategories) fd.append("categoryIds", String(cid));
+      for (const aid of selectedAreaIds) fd.append("areaIds", String(aid));
+      const areaLabel = selectedAreaIds.map((id) => LAHORE_AREA_OPTIONS.find((a) => a.id === id)?.name || "").filter(Boolean).join(", ");
+      fd.set("area", areaLabel || "Gulberg");
     }
 
     const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
@@ -268,12 +340,11 @@ export function AuthView({
       {/* Active Session Card if user is already signed in */}
       {currentUser && (
         <div
-          className="plate"
+          className="card"
           style={{
             marginBottom: 20,
-            borderColor: "rgba(16, 185, 129, 0.4)",
-            background:
-              "linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, rgba(13, 17, 23, 0.95) 100%)",
+            borderColor: "var(--emerald-line)",
+            background: "var(--ok-soft)",
           }}
         >
           <div
@@ -313,7 +384,7 @@ export function AuthView({
                 {currentUser.display_name || "Maddad User"}
               </div>
               <div style={{ fontSize: "0.82rem", color: "var(--text-3)", fontFamily: "monospace" }}>
-                {currentUser.phone} · Role: {currentUser.is_worker ? "Technician (کاریگر)" : "Customer (گاہک)"}
+                {currentUser.phone} · Role: {currentUser.is_worker ? "Service Provider (سروس فراہم کنندہ)" : "Customer (کسٹمر)"}
                 {currentUser.is_admin ? " · Moderator" : ""}
               </div>
             </div>
@@ -484,6 +555,8 @@ export function AuthView({
               <input
                 id="auth-code-input"
                 type="text"
+                inputMode="numeric"
+                dir="ltr"
                 maxLength={6}
                 placeholder="123456"
                 value={code}
@@ -491,16 +564,10 @@ export function AuthView({
                 autoFocus
                 style={{
                   width: "100%",
-                  background: "var(--ink-0)",
-                  border: "1px solid var(--graphite-600)",
-                  borderRadius: "var(--radius-sm)",
-                  padding: "12px 14px",
-                  color: "var(--text-1)",
                   fontSize: "1.3rem",
                   letterSpacing: "6px",
                   textAlign: "center",
-                  fontFamily: "monospace",
-                  outline: "none",
+                  fontFamily: "var(--font-mono)",
                 }}
               />
             </div>
@@ -764,11 +831,11 @@ export function AuthView({
                     />
                   </div>
                   <div style={{ fontSize: "0.75rem", color: "var(--text-3)", marginTop: 4, lineHeight: 1.3 }}>
-                    Post home repair jobs and compare technician bids.
+                    Post any local request in Lahore and compare private quotes.
                   </div>
                 </button>
 
-                {/* Technician card */}
+                {/* Service Provider card */}
                 <button
                   type="button"
                   onClick={() => setRole("worker")}
@@ -787,7 +854,7 @@ export function AuthView({
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
                     <span style={{ fontWeight: 700, fontSize: "0.9rem", color: role === "worker" ? "var(--violet-200)" : "var(--text-1)" }}>
-                      Technician (کاریگر)
+                      Service Provider (سروس فراہم کنندہ)
                     </span>
                     <input
                       type="radio"
@@ -797,13 +864,13 @@ export function AuthView({
                     />
                   </div>
                   <div style={{ fontSize: "0.75rem", color: "var(--text-3)", marginTop: 4, lineHeight: 1.3 }}>
-                    Receive local Lahore job alerts and submit price bids.
+                    Offer your services across Lahore and send private quotes — free to join.
                   </div>
                 </button>
               </div>
             </div>
 
-            {/* Additional Fields for Technician */}
+            {/* Additional Fields for Service Provider */}
             {role === "worker" && (
               <div
                 style={{
@@ -818,65 +885,64 @@ export function AuthView({
               >
                 <div>
                   <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 6 }}>
-                    Primary Skill / Trade (مہارت):
+                    {locale === "ur" ? "اپنی سروسز / کیٹیگریز منتخب کریں (ایک یا زیادہ):" : "Select Your Services / Categories (1 or more):"}
                   </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={() => setTrade("plumbing")}
-                      className={`btn btn-sm ${trade === "plumbing" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ fontSize: "0.78rem" }}
-                    >
-                      <IconWrench size={13} />
-                      <span>Plumber</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTrade("electrical")}
-                      className={`btn btn-sm ${trade === "electrical" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ fontSize: "0.78rem" }}
-                    >
-                      <IconZap size={13} />
-                      <span>Electrician</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTrade("both")}
-                      className={`btn btn-sm ${trade === "both" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ fontSize: "0.78rem" }}
-                    >
-                      <span>Both</span>
-                    </button>
+                  <div className="quick-chips">
+                    {ALL_CATEGORIES.map((item) => {
+                      const active = selectedCategories.includes(item.id);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => toggleCategory(item.id)}
+                          className={`problem-chip-btn ${active ? "active" : ""}`}
+                          style={{ minHeight: 34, padding: "4px 10px", fontSize: "0.78rem" }}
+                          aria-pressed={active}
+                        >
+                          {locale === "ur" ? item.ur : item.en}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="worker-signup-area"
-                    style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 6 }}
-                  >
-                    Base Service Area (مرکزی علاقہ):
-                  </label>
-                  <select
-                    id="worker-signup-area"
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    style={{
-                      width: "100%",
-                      background: "var(--ink-1)",
-                      border: "1px solid var(--graphite-600)",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "8px 12px",
-                      color: "var(--text-1)",
-                      fontSize: "0.85rem",
-                    }}
-                  >
-                    {LAHORE_AREAS.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-2)" }}>
+                      {locale === "ur" ? "سروس ایریاز منتخب کریں (ایک یا زیادہ):" : "Lahore Areas You Cover (1 or more):"}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAutoPickNearestAreas}
+                      disabled={geoPicking}
+                      className="btn btn-ghost btn-sm"
+                      style={{ fontSize: "0.75rem", padding: "3px 8px" }}
+                    >
+                      <IconMapPin size={13} />
+                      <span>
+                        {geoPicking
+                          ? locale === "ur" ? "معلوم کیا جا رہا ہے..." : "Locating…"
+                          : locale === "ur" ? "قریبی 3 علاقے خودکار چنیں" : "Auto-pick 3 nearest areas"}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="quick-chips">
+                    {LAHORE_AREA_OPTIONS.map((a) => {
+                      const active = selectedAreaIds.includes(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => toggleSignupArea(a.id)}
+                          className={`problem-chip-btn ${active ? "active" : ""}`}
+                          style={{ minHeight: 32, padding: "4px 10px", fontSize: "0.76rem" }}
+                          aria-pressed={active}
+                        >
+                          {a.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}
@@ -1141,7 +1207,13 @@ export function AuthView({
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
-                  await switchDemoUserAction("0300 1112233");
+                  setFormError(null);
+                  const res = await switchDemoUserAction("0300 1112233");
+                  if (res?.error) {
+                    setFormError(res.error);
+                    setBusy(false);
+                    return;
+                  }
                   window.location.href = "/";
                 }}
                 className="btn btn-secondary btn-sm"
@@ -1158,7 +1230,13 @@ export function AuthView({
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
-                  await switchDemoUserAction("0300 7778899");
+                  setFormError(null);
+                  const res = await switchDemoUserAction("0300 7778899");
+                  if (res?.error) {
+                    setFormError(res.error);
+                    setBusy(false);
+                    return;
+                  }
                   window.location.href = "/";
                 }}
                 className="btn btn-secondary btn-sm"
@@ -1175,7 +1253,13 @@ export function AuthView({
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
-                  await switchDemoUserAction("0300 4445566");
+                  setFormError(null);
+                  const res = await switchDemoUserAction("0300 4445566");
+                  if (res?.error) {
+                    setFormError(res.error);
+                    setBusy(false);
+                    return;
+                  }
                   window.location.href = "/";
                 }}
                 className="btn btn-secondary btn-sm"
@@ -1192,7 +1276,13 @@ export function AuthView({
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
-                  await switchDemoUserAction("0300 1234567");
+                  setFormError(null);
+                  const res = await switchDemoUserAction("0300 1234567");
+                  if (res?.error) {
+                    setFormError(res.error);
+                    setBusy(false);
+                    return;
+                  }
                   window.location.href = "/";
                 }}
                 className="btn btn-secondary btn-sm"
@@ -1212,7 +1302,7 @@ export function AuthView({
         <div style={{ marginTop: 18, textAlign: "center", borderTop: "1px solid var(--graphite-800)", paddingTop: 14 }}>
           <button
             type="button"
-            onClick={onNavigateMarketplace}
+            onClick={handleMarketplaceNav}
             className="btn btn-ghost"
             style={{ fontSize: "0.85rem", color: "var(--text-2)" }}
           >
