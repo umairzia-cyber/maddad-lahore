@@ -51,6 +51,9 @@ export default function SiteNav({ items }: { items: NavItem[] }) {
               className="nav-link"
               aria-current={current ? "page" : undefined}
               onClick={() => {
+                if (it.href === "/" && typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("madadgaar:go-explore"));
+                }
                 if (!isRouteActive) setPendingHref(it.href);
               }}
             >

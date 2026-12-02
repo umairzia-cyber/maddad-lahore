@@ -101,6 +101,11 @@ export function AppHeader({
           className="brand-badge notranslate"
           translate="no"
           aria-label={locale === "ur" ? "مددگار ہوم" : "Madadgaar home"}
+          onClick={() => {
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new CustomEvent("madadgaar:go-explore"));
+            }
+          }}
         >
           <div className="brand-avatar" aria-hidden="true">
             <img src="/logo-icon.png" alt="" width={40} height={40} className="brand-avatar-img" />

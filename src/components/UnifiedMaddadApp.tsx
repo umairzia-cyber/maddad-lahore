@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   IconSearch,
   IconPlus,
@@ -108,6 +109,7 @@ function UnifiedAppContent({
   categories,
   photoUploadsEnabled,
 }: UnifiedAppProps) {
+  const router = useRouter();
   const { t, locale, toggleLocale } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>(() =>
     resolveInitialTab(initialView, currentUser),
@@ -132,12 +134,28 @@ function UnifiedAppContent({
 
   const { toasts, push: showToast } = useToasts();
 
-  // Listen to searchParams changes if URL changes externally (e.g. clicking header buttons)
+  // Always sync activeTab whenever URL view changes (including clearing back to Explore "/")
   useEffect(() => {
-    if (initialView) {
-      setActiveTab(resolveInitialTab(initialView, currentUser));
-    }
+    setActiveTab(resolveInitialTab(initialView, currentUser));
   }, [initialView, currentUser]);
+
+  // Immediately return to Explore whenever the user clicks the Logo or "Explore" nav item while on "/"
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onGoExplore = () => {
+      setActiveTab("marketplace");
+      setPreselectedCategory(null);
+      setMarketplaceCategory("all");
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("view")) {
+        url.searchParams.delete("view");
+        window.history.replaceState({}, "", url.pathname + url.search);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("madadgaar:go-explore", onGoExplore);
+    return () => window.removeEventListener("madadgaar:go-explore", onGoExplore);
+  }, []);
 
   // Auto-resume drafted job posting after user signs in / signs up
   useEffect(() => {
@@ -172,15 +190,10 @@ function UnifiedAppContent({
 
   const switchTab = (tab: TabType) => {
     setActiveTab(tab);
-    // Smoothly update browser URL without hard page refresh
+    // Keep Next.js router & browser URL in sync so Logo / Explore / Back work consistently
     if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      if (tab === "marketplace") {
-        url.searchParams.delete("view");
-      } else {
-        url.searchParams.set("view", tab);
-      }
-      window.history.replaceState({}, "", url.toString());
+      const target = tab === "marketplace" ? "/" : `/?view=${encodeURIComponent(tab)}`;
+      router.replace(target, { scroll: false });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
