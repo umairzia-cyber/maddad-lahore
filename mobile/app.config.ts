@@ -4,8 +4,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: "Madadgaar Lahore",
   slug: "madadgaar-lahore",
+  owner: "madad-corp",
   scheme: "madadgaar",
   version: "1.0.0",
+  runtimeVersion: {
+    policy: "sdkVersion",
+  },
+  updates: {
+    url: "https://u.expo.dev/4111172f-d467-408e-af4e-d2246655a65e",
+  },
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "dark",
@@ -78,5 +85,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL || "https://maddadgaar-three.vercel.app",
     supportsRTL: true,
+    eas: {
+      projectId: "4111172f-d467-408e-af4e-d2246655a65e",
+    },
   },
 });
