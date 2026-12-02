@@ -1,0 +1,82 @@
+import type { ExpoConfig, ConfigContext } from "expo/config";
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: "Madadgaar Lahore",
+  slug: "madadgaar-lahore",
+  scheme: "madadgaar",
+  version: "1.0.0",
+  orientation: "portrait",
+  icon: "./assets/icon.png",
+  userInterfaceStyle: "dark",
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: "pk.madadgaar.lahore",
+    infoPlist: {
+      NSLocationWhenInUseUsageDescription:
+        "Madadgaar uses your approximate Lahore location to match your request with nearby providers within 6 km.",
+      NSCameraUsageDescription:
+        "Madadgaar uses your camera to take work photos, profile photos, or CNIC verification selfies.",
+      NSPhotoLibraryUsageDescription:
+        "Madadgaar uses your photo library so you can attach reference photos or work samples.",
+    },
+  },
+  android: {
+    package: "pk.madadgaar.lahore",
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#4C1D95",
+    },
+    permissions: [
+      "ACCESS_COARSE_LOCATION",
+      "ACCESS_FINE_LOCATION",
+      "CAMERA",
+      "POST_NOTIFICATIONS",
+    ],
+    intentFilters: [
+      {
+        action: "VIEW",
+        autoVerify: true,
+        data: [
+          { scheme: "https", host: "madadgaar.pk", pathPrefix: "/jobs" },
+          { scheme: "https", host: "madadgaar.pk", pathPrefix: "/providers" },
+        ],
+        category: ["BROWSABLE", "DEFAULT"],
+      },
+    ],
+  },
+  plugins: [
+    "expo-router",
+    "expo-asset",
+    "expo-font",
+    "expo-secure-store",
+    [
+      "expo-location",
+      {
+        locationWhenInUsePermission:
+          "Allow Madadgaar to match your Lahore neighbourhood and show approximate distances.",
+      },
+    ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Allow Madadgaar to attach photos of your request or portfolio.",
+        cameraPermission: "Allow Madadgaar to capture photos or verification selfies.",
+      },
+    ],
+    [
+      "expo-notifications",
+      {
+        color: "#6D28D9",
+        defaultChannel: "madadgaar-alerts",
+      },
+    ],
+  ],
+  experiments: {
+    typedRoutes: false,
+  },
+  extra: {
+    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL || "http://localhost:3000",
+    supportsRTL: true,
+  },
+});
