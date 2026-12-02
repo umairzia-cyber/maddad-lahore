@@ -752,105 +752,130 @@ export function PostJobView({
           </div>
         )}
 
-        {!user && !isOffer && !isAutoPublishing && (
-          <div
-            style={{
-              padding: "10px 14px",
-              borderRadius: "var(--r-sm)",
-              background: "var(--violet-soft)",
-              border: "1px solid var(--violet-line)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              flexWrap: "wrap",
-              fontSize: "0.82rem",
-              color: "var(--text-2)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 260px" }}>
-              <IconShieldCheck size={16} style={{ color: "var(--violet-400)", flexShrink: 0 }} aria-hidden="true" />
-              <span>
-                {locale === "ur"
-                  ? "آپ کا ڈرافٹ خودکار محفوظ ہو رہا ہے · شائع کرنے سے پہلے 30 سیکنڈ میں فون تصدیق کریں تاکہ آپ کے ریٹس، چیٹ اور بکنگز محفوظ رہیں۔"
-                  : "Draft auto-saved · You'll verify your phone (30 sec) before publishing so your quotes, private chat & bookings stay saved to your account."}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ fontSize: "0.78rem", color: "var(--violet-300)", fontWeight: 700 }}
-              onClick={() => onNeedAuth(contactPhone.trim() || undefined, "customer")}
-            >
-              {locale === "ur" ? "لاگ اِن کریں" : "Sign in"}
-            </button>
-          </div>
-        )}
-
-        {isOffer && (!user || !user.is_worker) && !isAutoPublishing && (
-          <div
-            style={{
-              padding: "12px 14px",
-              borderRadius: "var(--r-sm)",
-              background: "var(--emerald-soft)",
-              border: "1px solid var(--emerald-line)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-              fontSize: "0.83rem",
-              color: "var(--text-2)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 9, flex: "1 1 280px" }}>
-              <IconShieldCheck size={18} style={{ color: "var(--ok-text)", flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-              <div>
-                <div style={{ fontWeight: 700, color: "var(--ok-text)", marginBottom: 2 }}>
-                  {locale === "ur"
-                    ? "پرووائیڈر اکاؤنٹ اور 1 منٹ کی CNIC تصدیق ضروری ہے"
-                    : "Provider Account & 1-Minute CNIC Check Required"}
-                </div>
-                <span style={{ lineHeight: 1.45 }}>
-                  {!user
-                    ? locale === "ur"
-                      ? "سروس آفر شائع کرنے کے لیے پرووائیڈر اکاؤنٹ اور شناختی کارڈ چیک درکار ہے۔ آپ کی تفصیل محفوظ رہے گی اور شائع کرنے سے پہلے تصدیق مکمل ہوگی۔"
-                      : "Listing a service requires a Provider account & CNIC check. Your details auto-save — you'll verify your phone & upload your CNIC before publishing."
-                    : locale === "ur"
-                      ? "آپ بطور کسٹمر لاگ اِن ہیں۔ سروس آفر شائع کرنے سے پہلے اپنا پرووائیڈر پروفائل اور CNIC تصدیق مکمل کریں۔"
-                      : "You're signed in as a Customer. Activate your Provider profile & 1-minute CNIC check before publishing a service offer."}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              style={{ borderColor: "var(--emerald-line)", fontWeight: 700 }}
-              onClick={() => {
-                if (onBecomeProvider) onBecomeProvider();
-                else onNeedAuth(contactPhone.trim() || undefined, "worker");
+        {/* Single Adaptive Status Banner (never stacks two banners) */}
+        {!isAutoPublishing &&
+          (isOffer && (!user || !user.is_worker) ? (
+            <div
+              style={{
+                padding: "12px 14px",
+                borderRadius: "var(--r-sm)",
+                background: "var(--emerald-soft)",
+                border: "1px solid var(--emerald-line)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                flexWrap: "wrap",
+                fontSize: "0.83rem",
+                color: "var(--text-2)",
               }}
             >
-              <span>
-                {!user
-                  ? locale === "ur" ? "پرووائیڈر رجسٹر کریں →" : "Register as Provider →"
-                  : locale === "ur" ? "CNIC اور پروفائل مکمل کریں →" : "Complete Provider & CNIC Check →"}
-              </span>
-            </button>
-          </div>
-        )}
-
-        {draftRestored && !isAutoPublishing && (
-          <div className="notice notice-info" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
-            <div className="row" style={{ gap: 8 }}>
-              <IconShieldCheck size={18} aria-hidden="true" />
-              <span>{locale === "ur" ? "آپ کا محفوظ ڈرافٹ بحال ہو گیا ہے۔" : "Your saved draft was restored."}</span>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 9, flex: "1 1 280px" }}>
+                <IconShieldCheck size={18} style={{ color: "var(--ok-text)", flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                <div>
+                  <div style={{ fontWeight: 700, color: "var(--ok-text)", marginBottom: 2 }}>
+                    {locale === "ur"
+                      ? "پرووائیڈر اکاؤنٹ اور 1 منٹ کی CNIC تصدیق ضروری ہے"
+                      : "Provider Account & 1-Minute CNIC Check Required"}
+                  </div>
+                  <span style={{ lineHeight: 1.45 }}>
+                    {!user
+                      ? locale === "ur"
+                        ? "سروس آفر شائع کرنے کے لیے پرووائیڈر اکاؤنٹ اور شناختی کارڈ چیک درکار ہے۔ آپ کی تفصیل محفوظ رہے گی اور شائع کرنے سے پہلے تصدیق مکمل ہوگی۔"
+                        : "Listing a service requires a Provider account & CNIC check. Your progress auto-saves — you'll verify your phone & upload your CNIC before publishing."
+                      : locale === "ur"
+                        ? "آپ بطور کسٹمر لاگ اِن ہیں۔ سروس آفر شائع کرنے سے پہلے اپنا پرووائیڈر پروفائل اور CNIC تصدیق مکمل کریں۔"
+                        : "You're signed in as a Customer. Activate your Provider profile & 1-minute CNIC check before publishing a service offer."}
+                  </span>
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                {draftRestored && (
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ fontSize: "0.78rem" }} onClick={handleClearDraft}>
+                    {locale === "ur" ? "ڈرافٹ صاف کریں" : "Clear draft"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ borderColor: "var(--emerald-line)", fontWeight: 700 }}
+                  onClick={() => {
+                    if (onBecomeProvider) onBecomeProvider();
+                    else onNeedAuth(contactPhone.trim() || undefined, "worker");
+                  }}
+                >
+                  <span>
+                    {!user
+                      ? locale === "ur" ? "پرووائیڈر رجسٹر کریں →" : "Register as Provider →"
+                      : locale === "ur" ? "CNIC اور پروفائل مکمل کریں →" : "Complete Provider & CNIC Check →"}
+                  </span>
+                </button>
+              </div>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleClearDraft}>
-              {locale === "ur" ? "ڈرافٹ صاف کریں" : "Clear draft"}
-            </button>
-          </div>
-        )}
+          ) : !user ? (
+            <div
+              style={{
+                padding: "10px 14px",
+                borderRadius: "var(--r-sm)",
+                background: "var(--violet-soft)",
+                border: "1px solid var(--violet-line)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                flexWrap: "wrap",
+                fontSize: "0.82rem",
+                color: "var(--text-2)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 260px" }}>
+                <IconShieldCheck
+                  size={16}
+                  style={{ color: draftRestored ? "var(--ok-text)" : "var(--violet-400)", flexShrink: 0 }}
+                  aria-hidden="true"
+                />
+                <span>
+                  {draftRestored
+                    ? locale === "ur"
+                      ? "آپ کا محفوظ ڈرافٹ بحال ہو گیا ہے · شائع کرنے کے لیے تیار ہوں تو 30 سیکنڈ میں فون تصدیق کریں۔"
+                      : "Saved draft restored · Verify your phone (30 sec) when ready to publish."
+                    : locale === "ur"
+                      ? "شروع کرنے کے لیے سائن اپ ضروری نہیں — آپ کی تفصیل خودکار محفوظ ہوتی رہے گی اور شائع کرنے سے پہلے 30 سیکنڈ میں فون تصدیق ہوگی۔"
+                      : "No sign-up needed to start — your progress auto-saves, and you'll verify your phone (30 sec) before publishing."}
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                {draftRestored && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: "0.78rem", color: "var(--text-3)" }}
+                    onClick={handleClearDraft}
+                  >
+                    {locale === "ur" ? "ڈرافٹ صاف کریں" : "Clear draft"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: "0.78rem", color: "var(--violet-300)", fontWeight: 700 }}
+                  onClick={() => onNeedAuth(contactPhone.trim() || undefined, "customer")}
+                >
+                  {locale === "ur" ? "لاگ اِن کریں" : "Sign in"}
+                </button>
+              </div>
+            </div>
+          ) : draftRestored ? (
+            <div className="notice notice-info" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+              <div className="row" style={{ gap: 8 }}>
+                <IconShieldCheck size={18} aria-hidden="true" />
+                <span>{locale === "ur" ? "آپ کا محفوظ ڈرافٹ بحال ہو گیا ہے۔" : "Your saved draft was restored."}</span>
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleClearDraft}>
+                {locale === "ur" ? "ڈرافٹ صاف کریں" : "Clear draft"}
+              </button>
+            </div>
+          ) : null)}
 
         {/* 3-Step Progress Bar */}
         <div>
