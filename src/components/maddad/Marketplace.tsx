@@ -152,132 +152,176 @@ export function Hero({
   onBrowseCategoryRateCards?: (categorySlug: string) => void;
 }) {
   const { locale } = useI18n();
+  const [carouselPage, setCarouselPage] = useState(0);
+  const touchStartXRef = useRef<number | null>(null);
 
-  const categoryScrollRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [startScrollLeft, setStartScrollLeft] = useState(0);
-  const hasMovedRef = useRef(false);
-
-  const scrollCategory = (direction: "left" | "right") => {
-    const el = categoryScrollRef.current;
-    if (!el) return;
-    const delta = 280;
-    const sign = direction === "left" ? -1 : 1;
-    el.scrollBy({
-      left: sign * delta,
-      behavior: "smooth",
-    });
-  };
-
-  const handleCategoryWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (e.deltaY !== 0 && categoryScrollRef.current) {
-      categoryScrollRef.current.scrollLeft += e.deltaY;
-    }
-  };
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    const el = categoryScrollRef.current;
-    if (!el) return;
-    setIsDragging(true);
-    hasMovedRef.current = false;
-    setStartX(e.pageX - el.offsetLeft);
-    setStartScrollLeft(el.scrollLeft);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    const el = categoryScrollRef.current;
-    if (!el) return;
-    const x = e.pageX - el.offsetLeft;
-    if (Math.abs(x - startX) > 4) {
-      hasMovedRef.current = true;
-    }
-    el.scrollLeft = startScrollLeft - (x - startX) * 1.5;
-  };
-
-  const handleMouseUpOrLeave = () => {
-    setIsDragging(false);
-  };
-
-  const fallbackCategories = [
-    { slug: "beauty-salon", en: "Home Salon, Mehndi & Makeup", ur: "ہوم سیلون، مہندی و میک اپ" },
-    { slug: "home-care", en: "Maids, Cleaning & Home Help", ur: "ملازمہ، صفائی و گھریلو مدد" },
-    { slug: "tailoring", en: "Tailoring & Stitching (Darzi)", ur: "درزی و سلائی کڑھائی" },
-    { slug: "education", en: "Tutoring & Home Tuition", ur: "ٹیوشن، قرآن و تعلیم" },
-    { slug: "moving-delivery", en: "Moving, Shifting & Delivery", ur: "شفٹنگ، لوڈر و ڈلیوری" },
-    { slug: "events-catering", en: "Events, Catering & Photography", ur: "ایونٹس، کیٹرنگ و فوٹوگرافی" },
-    { slug: "appliances", en: "AC, Fridge & Appliances", ur: "اے سی، فریج و اپلائنسز" },
-    { slug: "plumbing", en: "Plumbing", ur: "پلمبنگ و سینیٹری" },
-    { slug: "electrical", en: "Electrical", ur: "الیکٹریکل و یو پی ایس" },
-    { slug: "carpentry", en: "Carpentry & Furniture", ur: "کارپینٹری و فرنیچر" },
-    { slug: "painting", en: "Painting & Renovation", ur: "پینٹنگ و تزئین" },
-    { slug: "home-repairs", en: "Home Repairs & Handyman", ur: "گھریلو مرمت و ہینڈی مین" },
-    { slug: "auto-mechanics", en: "Car & Bike Services", ur: "کار واش و مکینک سروس" },
-    { slug: "digital-tech", en: "IT, Design & Digital Help", ur: "کمپیوٹر، ڈیزائن و آئی ٹی" },
-    { slug: "jobs-work", en: "Local Jobs, Staff & Gigs", ur: "مقامی ملازمتیں، ڈرائیور و گگز" },
-    { slug: "other-services", en: "General Help & Other", ur: "دیگر مقامی سروسز و مدد" },
-  ];
-
-  const curatedCategories =
-    categories && categories.length > 0
-      ? categories.map((c) => ({
-          slug: c.slug,
-          en: c.name,
-          ur: c.name_ur || c.name,
-        }))
-      : fallbackCategories;
-
-  const showcaseHighlights = [
+  // Unified canonical 16 Lahore categories (matches DB sort_order 1–16 & Mobile shortLabel 1:1)
+  const showcaseCategories = [
     {
       slug: "beauty-salon",
       image: "/icons/categories/beauty-salon.png",
-      en: "Mehndi & Home Salon",
-      ur: "مہندی و ہوم سیلون",
-      subEn: "Bridal, party makeup & doorstep parlour",
+      en: "Salon & Mehndi",
+      ur: "سیلون و مہندی",
+      subEn: "Bridal, makeup & home parlour",
       subUr: "مہندی، میک اپ اور گھر پر سیلون",
-    },
-    {
-      slug: "tailoring",
-      image: "/icons/categories/tailoring.png",
-      en: "Darzi & Suit Stitching",
-      ur: "درزی و سلائی",
-      subEn: "Ladies & gents stitching, alterations",
-      subUr: "لیڈیز و جینٹس سلائی اور آلٹریشن",
-    },
-    {
-      slug: "education",
-      image: "/icons/categories/education.png",
-      en: "Home & Quran Tuition",
-      ur: "ہوم و قرآن ٹیوشن",
-      subEn: "O/A-Levels, Matric/FSc, Qari & IELTS",
-      subUr: "او/اے لیولز، میٹرک اور قرآن ٹیوٹر",
     },
     {
       slug: "home-care",
       image: "/icons/categories/home-care.png",
-      en: "Maids & Deep Cleaning",
+      en: "Maids & Cleaning",
       ur: "ملازمہ و صفائی",
       subEn: "House help, cooks, sofa & tank wash",
       subUr: "گھریلو صفائی، باورچی اور ٹینکی واش",
     },
     {
+      slug: "tailoring",
+      image: "/icons/categories/tailoring.png",
+      en: "Darzi & Stitching",
+      ur: "درزی و سلائی",
+      subEn: "Ladies & gents suits, alterations",
+      subUr: "لیڈیز و جینٹس سلائی اور آلٹریشن",
+    },
+    {
+      slug: "education",
+      image: "/icons/categories/education.png",
+      en: "Home Tuition",
+      ur: "ہوم و قرآن ٹیوشن",
+      subEn: "O/A-Levels, Matric/FSc, Qari & IELTS",
+      subUr: "او/اے لیولز، میٹرک اور قرآن ٹیوٹر",
+    },
+    {
       slug: "moving-delivery",
       image: "/icons/categories/moving-delivery.png",
-      en: "Shifting & Suzuki Loader",
+      en: "Shifting & Loader",
       ur: "شفٹنگ و لوڈر",
-      subEn: "House shifting, Shezore, helpers & delivery",
+      subEn: "House shifting, Suzuki, Shezore & delivery",
       subUr: "گھر شفٹنگ، سوزوکی، شہزور اور ڈلیوری",
     },
     {
       slug: "events-catering",
       image: "/icons/categories/events-catering.png",
-      en: "Events, Repairs & Gigs",
-      ur: "ایونٹس، مرمت و گگز",
-      subEn: "Daig/catering, AC, car wash, IT & more",
-      subUr: "کیٹرنگ، اے سی، کار واش، آئی ٹی اور مزید",
+      en: "Events & Catering",
+      ur: "ایونٹس و کیٹرنگ",
+      subEn: "Daig, decor, photography & sound",
+      subUr: "دیگ، سجاوٹ، فوٹوگرافی اور ساؤنڈ",
+    },
+    {
+      slug: "appliances",
+      image: "/icons/categories/appliances.png",
+      en: "AC & Appliances",
+      ur: "اے سی و اپلائنسز",
+      subEn: "Split AC service, fridge, UPS & washer",
+      subUr: "اے سی سروس، فریج، یو پی ایس اور واشنگ مشین",
+    },
+    {
+      slug: "plumbing",
+      image: "/icons/categories/plumbing.png",
+      en: "Plumbing",
+      ur: "پلمبنگ و سینیٹری",
+      subEn: "Leaks, geysers, motors & sanitary fittings",
+      subUr: "لیکیج، گیزر، موٹر اور سینیٹری فٹنگ",
+    },
+    {
+      slug: "electrical",
+      image: "/icons/categories/electrical.png",
+      en: "Electrical",
+      ur: "الیکٹریکل و یو پی ایس",
+      subEn: "Wiring, breakers, fans, UPS & solar",
+      subUr: "وائرنگ، بریکرز، پنکھے اور یو پی ایس",
+    },
+    {
+      slug: "carpentry",
+      image: "/icons/categories/carpentry.svg",
+      en: "Carpentry",
+      ur: "کارپینٹری و فرنیچر",
+      subEn: "Doors, locks, cabinets & wood polish",
+      subUr: "دروازے، تالے، الماری اور فرنیچر مرمت",
+    },
+    {
+      slug: "painting",
+      image: "/icons/categories/painting.png",
+      en: "Painting & Decor",
+      ur: "پینٹنگ و تزئین",
+      subEn: "Interior, exterior, wall putty & polish",
+      subUr: "اندرونی و بیرونی پینٹ، پٹی اور پالش",
+    },
+    {
+      slug: "home-repairs",
+      image: "/icons/categories/home-repairs.png",
+      en: "Home Repairs",
+      ur: "گھریلو مرمت",
+      subEn: "Handyman, drilling, curtains & quick fixes",
+      subUr: "ہینڈی مین، ڈرلنگ، پردے اور چھوٹی مرمت",
+    },
+    {
+      slug: "auto-mechanics",
+      image: "/icons/categories/auto-mechanics.svg",
+      en: "Car & Bike",
+      ur: "کار و بائیک سروس",
+      subEn: "Doorstep wash, detailing & mechanic",
+      subUr: "گھر پر کار واش، ڈیٹیلنگ اور مکینک",
+    },
+    {
+      slug: "digital-tech",
+      image: "/icons/categories/digital-tech.png",
+      en: "IT & Digital",
+      ur: "آئی ٹی و ڈیزائن",
+      subEn: "Laptop repair, Wi-Fi, CCTV & design",
+      subUr: "لیپ ٹاپ، وائی فائی، سی سی ٹی وی اور ڈیزائن",
+    },
+    {
+      slug: "jobs-work",
+      image: "/icons/categories/jobs-work.svg",
+      en: "Local Gigs",
+      ur: "مقامی گگز و سٹاف",
+      subEn: "Drivers, office help, dispatch & shift work",
+      subUr: "ڈرائیور، آفس ہیلپ، ڈیلیوری اور سٹاف",
+    },
+    {
+      slug: "other-services",
+      image: "/icons/categories/other-services.svg",
+      en: "General Help",
+      ur: "دیگر مقامی مدد",
+      subEn: "Errands, custom requests & local support",
+      subUr: "روزمرہ کام اور دیگر مقامی مدد",
     },
   ];
+
+  const pageSize = 4;
+  const totalPages = Math.ceil(showcaseCategories.length / pageSize);
+  const carouselPages = Array.from({ length: totalPages }, (_, idx) =>
+    showcaseCategories.slice(idx * pageSize, (idx + 1) * pageSize),
+  );
+
+  const goPrevPage = () => setCarouselPage((p) => (p - 1 + totalPages) % totalPages);
+  const goNextPage = () => setCarouselPage((p) => (p + 1) % totalPages);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current == null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const dx = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(dx) < 36) return;
+    if (dx < 0) {
+      if (locale === "ur") goPrevPage();
+      else goNextPage();
+    } else {
+      if (locale === "ur") goNextPage();
+      else goPrevPage();
+    }
+  };
+
+  const handleSelectHeroCategory = (slug: string) => {
+    if (onBrowseCategoryRateCards) {
+      onBrowseCategoryRateCards(slug);
+    } else {
+      onPost(slug);
+    }
+  };
 
   return (
     <section className={`hero ${compact ? "hero-compact" : ""}`} aria-labelledby="hero-title">
@@ -442,234 +486,166 @@ export function Hero({
           </div>
         </div>
 
-        {/* Right: Everyday Lahore Multi-Category Community Board Showcase */}
+        {/* Right: Compact 2x2 Paginated Carousel for All 16 Lahore Categories */}
         {!compact && (
           <div
             className="hero-photo-frame"
             style={{
               background: "var(--graphite-2)",
-              padding: 18,
+              padding: 16,
               display: "flex",
               flexDirection: "column",
               justifyContent: "space-between",
-              gap: 14,
+              gap: 12,
             }}
           >
             <div>
+              {/* Carousel Header */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8 }}>
-                <span style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--emerald-700)" }}>
-                  {locale === "ur" ? "لاہور میں ہر روزمرہ کی سروس" : "Popular Across Lahore"}
-                </span>
-                <span className="pill pill-ok" style={{ fontSize: "0.72rem" }}>
-                  {curatedCategories.length} {locale === "ur" ? "کیٹیگریز" : "Categories"}
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <span className="hero-eyebrow" style={{ margin: 0 }}>
+                    {locale === "ur" ? "لاہور کی سروسز" : "Browse Services"}
+                  </span>
+                  <span className="pill pill-ok" style={{ fontSize: "0.7rem", padding: "2px 8px" }}>
+                    {categories && categories.length > 0 ? categories.length : showcaseCategories.length}{" "}
+                    {locale === "ur" ? "کیٹیگریز" : "Categories"}
+                  </span>
+                </div>
+
+                {/* Page Counter + Prev/Next Controls */}
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                  <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-3)", marginInlineEnd: 2 }}>
+                    {carouselPage + 1} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={goPrevPage}
+                    className="hero-carousel-btn"
+                    aria-label={locale === "ur" ? "پچھلی کیٹیگریز" : "Previous categories"}
+                    title={locale === "ur" ? "پچھلی کیٹیگریز" : "Previous categories"}
+                  >
+                    <IconChevronLeft size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNextPage}
+                    className="hero-carousel-btn"
+                    aria-label={locale === "ur" ? "اگلی کیٹیگریز" : "Next categories"}
+                    title={locale === "ur" ? "اگلی کیٹیگریز" : "Next categories"}
+                  >
+                    <IconChevronRight size={15} />
+                  </button>
+                </div>
               </div>
 
+              {/* Sliding 2x2 Track (4 exact pages × 4 cards = 16 categories) */}
               <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                  gap: 10,
-                }}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                style={{ overflow: "hidden", width: "100%" }}
               >
-                {showcaseHighlights.map((item) => (
-                  <button
-                    key={item.slug}
-                    type="button"
-                    onClick={() => onPost(item.slug)}
-                    style={{
-                      textAlign: "start",
-                      padding: "11px 12px",
-                      borderRadius: "var(--r-sm)",
-                      background: "var(--graphite-1)",
-                      border: "1px solid var(--line)",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      transition: "border-color 0.15s ease, transform 0.15s ease, background 0.15s ease",
-                    }}
-                  >
+                <div
+                  dir="ltr"
+                  style={{
+                    display: "flex",
+                    transform: `translateX(-${carouselPage * 100}%)`,
+                    transition: "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                >
+                  {carouselPages.map((group, pageIdx) => (
                     <div
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 12,
-                        overflow: "hidden",
-                        background: "#141827",
-                        border: "1px solid rgba(167, 139, 250, 0.24)",
-                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.35)",
-                        flexShrink: 0,
-                      }}
+                      key={pageIdx}
+                      dir={locale === "ur" ? "rtl" : "ltr"}
+                      className="hero-cat-grid"
+                      style={{ flex: "0 0 100%", width: "100%" }}
                     >
-                      <img
-                        src={item.image}
-                        alt=""
-                        width={48}
-                        height={48}
-                        aria-hidden="true"
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          display: "block",
-                        }}
-                      />
+                      {group.map((item) => (
+                        <button
+                          key={item.slug}
+                          type="button"
+                          onClick={() => handleSelectHeroCategory(item.slug)}
+                          className="hero-cat-card"
+                        >
+                          <div
+                            style={{
+                              width: 46,
+                              height: 46,
+                              borderRadius: 11,
+                              overflow: "hidden",
+                              background: "#141827",
+                              border: "1px solid rgba(167, 139, 250, 0.24)",
+                              boxShadow: "0 4px 10px rgba(0, 0, 0, 0.34)",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <img
+                              src={item.image}
+                              alt=""
+                              width={46}
+                              height={46}
+                              loading={pageIdx === 0 ? "eager" : "lazy"}
+                              aria-hidden="true"
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                display: "block",
+                              }}
+                            />
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                            <span style={{ fontWeight: 700, fontSize: "0.84rem", color: "var(--text)", lineHeight: 1.25 }}>
+                              {locale === "ur" ? item.ur : item.en}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "0.72rem",
+                                color: "var(--text-3)",
+                                lineHeight: 1.32,
+                                display: "-webkit-box",
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: "vertical",
+                                overflow: "hidden",
+                              }}
+                            >
+                              {locale === "ur" ? item.subUr : item.subEn}
+                            </span>
+                          </div>
+                        </button>
+                      ))}
                     </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                      <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text)", lineHeight: 1.25 }}>
-                        {locale === "ur" ? item.ur : item.en}
-                      </span>
-                      <span style={{ fontSize: "0.74rem", color: "var(--text-3)", lineHeight: 1.35 }}>
-                        {locale === "ur" ? item.subUr : item.subEn}
-                      </span>
-                    </div>
-                  </button>
-                ))}
+                  ))}
+                </div>
+              </div>
+
+              {/* Page Dots */}
+              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 12 }}>
+                {carouselPages.map((_, idx) => {
+                  const isActive = idx === carouselPage;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setCarouselPage(idx)}
+                      className="hero-carousel-dot"
+                      aria-label={locale === "ur" ? `صفحہ ${idx + 1}` : `Categories page ${idx + 1}`}
+                      style={{
+                        width: isActive ? 20 : 6,
+                        background: isActive ? "var(--violet-400)" : "var(--line-strong)",
+                      }}
+                    />
+                  );
+                })}
               </div>
             </div>
 
-            <div className="hero-photo-caption" style={{ borderRadius: "var(--r-sm)", borderTop: "1px solid var(--line-soft)", padding: "10px 12px" }}>
+            <div className="hero-photo-caption" style={{ borderRadius: "var(--r-sm)", borderTop: "1px solid var(--line-soft)", padding: "9px 12px" }}>
               {locale === "ur"
                 ? "لاہور کے 20 سے زائد علاقوں میں دستیاب: گلبرگ، ڈی ایچ اے، جوہر ٹاؤن، ماڈل ٹاؤن، بحریہ، کینٹ اور دیگر"
                 : "Active across 20+ Lahore areas: Gulberg, DHA, Johar Town, Model Town, Bahria Town, Cantt & more."}
             </div>
           </div>
         )}
-      </div>
-
-      {/* Directory Category Strip */}
-      <div style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 20, marginTop: 24, position: "relative" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-3)", fontWeight: 700 }}>
-              {locale === "ur" ? "مشہور کیٹیگریز" : "Browse by Category"}
-            </span>
-            <span style={{ fontSize: "0.75rem", color: "var(--violet-300)", opacity: 0.85, fontWeight: 500 }}>
-              {locale === "ur" ? "← مزید کیٹیگریز کے لیے اسکرول کریں" : "(Scroll to see more →)"}
-            </span>
-          </div>
-
-          {/* Quick Scroll Arrow Controls */}
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <button
-              type="button"
-              onClick={() => scrollCategory("left")}
-              aria-label={locale === "ur" ? "بائیں اسکرول کریں" : "Scroll left"}
-              title={locale === "ur" ? "بائیں اسکرول کریں" : "Scroll left"}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: "50%",
-                background: "var(--graphite-1)",
-                border: "1px solid var(--line)",
-                color: "var(--text)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "var(--violet-400)";
-                e.currentTarget.style.background = "var(--graphite-2)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "var(--line)";
-                e.currentTarget.style.background = "var(--graphite-1)";
-              }}
-            >
-              <IconChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollCategory("right")}
-              aria-label={locale === "ur" ? "دائیں اسکرول کریں" : "Scroll right"}
-              title={locale === "ur" ? "دائیں اسکرول کریں" : "Scroll right"}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: "50%",
-                background: "var(--graphite-1)",
-                border: "1px solid var(--line)",
-                color: "var(--text)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "var(--violet-400)";
-                e.currentTarget.style.background = "var(--graphite-2)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "var(--line)";
-                e.currentTarget.style.background = "var(--graphite-1)";
-              }}
-            >
-              <IconChevronRight size={16} />
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Container with Custom Sleek Scrollbar, Mouse Wheel Support & Drag Support */}
-        <div
-          ref={categoryScrollRef}
-          onWheel={handleCategoryWheel}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUpOrLeave}
-          onMouseLeave={handleMouseUpOrLeave}
-          className="category-scroll-strip"
-          style={{
-            display: "flex",
-            gap: 10,
-            overflowX: "auto",
-            paddingBottom: 10,
-            paddingTop: 4,
-            cursor: isDragging ? "grabbing" : "grab",
-            userSelect: "none",
-          }}
-        >
-          {curatedCategories.map((cat) => (
-            <button
-              key={cat.slug}
-              type="button"
-              onClick={(e) => {
-                if (hasMovedRef.current) {
-                  e.preventDefault();
-                  return;
-                }
-                if (onBrowseCategoryRateCards) {
-                  onBrowseCategoryRateCards(cat.slug);
-                } else {
-                  const el = document.getElementById("marketplace-feed");
-                  if (el) el.scrollIntoView({ behavior: "smooth" });
-                }
-              }}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 9,
-                padding: "7px 14px 7px 9px",
-                borderRadius: "var(--r-sm)",
-                background: "var(--graphite-1)",
-                border: "1px solid var(--line)",
-                boxShadow: "0 2px 6px rgba(0, 0, 0, 0.4)",
-                fontSize: "0.87rem",
-                color: "var(--text)",
-                whiteSpace: "nowrap",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                flexShrink: 0,
-              }}
-            >
-              <CategoryIconBadge slug={cat.slug} boxSize={26} iconSize={14} />
-              <span style={{ fontWeight: 600 }}>{locale === "ur" ? cat.ur : cat.en}</span>
-            </button>
-          ))}
-        </div>
       </div>
     </section>
   );

@@ -212,9 +212,24 @@ export default async function Payments() {
 
           {/* 2x2 Safeguards Grid */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
-            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "var(--text)", fontWeight: 700 }}>
-                <IconCheck size={18} color="var(--violet-400)" />
+            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text)", fontWeight: 700 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: "var(--violet-soft)",
+                    border: "1px solid var(--violet-line)",
+                    color: "var(--violet-400)",
+                    display: "inline-grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <IconCheck size={17} />
+                </span>
                 <span>4-Digit Completion Code</span>
               </div>
               <p style={{ fontSize: "0.86rem", color: "var(--text-2)", margin: 0, lineHeight: 1.6 }}>
@@ -224,9 +239,24 @@ export default async function Payments() {
               </p>
             </div>
 
-            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "var(--text)", fontWeight: 700 }}>
-                <IconLock size={18} color="var(--violet-400)" />
+            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text)", fontWeight: 700 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: "var(--violet-soft)",
+                    border: "1px solid var(--violet-line)",
+                    color: "var(--violet-400)",
+                    display: "inline-grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <IconLock size={17} />
+                </span>
                 <span>Strict Address Privacy</span>
               </div>
               <p style={{ fontSize: "0.86rem", color: "var(--text-2)", margin: 0, lineHeight: 1.6 }}>
@@ -235,9 +265,24 @@ export default async function Payments() {
               </p>
             </div>
 
-            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "var(--text)", fontWeight: 700 }}>
-                <IconShieldCheck size={18} color="var(--violet-400)" />
+            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text)", fontWeight: 700 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: "var(--emerald-soft)",
+                    border: "1px solid var(--emerald-line)",
+                    color: "var(--ok-text)",
+                    display: "inline-grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <IconShieldCheck size={17} />
+                </span>
                 <span>Independent Providers</span>
               </div>
               <p style={{ fontSize: "0.86rem", color: "var(--text-2)", margin: 0, lineHeight: 1.6 }}>
@@ -246,9 +291,24 @@ export default async function Payments() {
               </p>
             </div>
 
-            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 9, color: "var(--text)", fontWeight: 700 }}>
-                <IconAlertCircle size={18} color="var(--amber-400)" />
+            <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text)", fontWeight: 700 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: "var(--warn-soft)",
+                    border: "1px solid var(--warn-border)",
+                    color: "var(--warn-text)",
+                    display: "inline-grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <IconAlertCircle size={17} />
+                </span>
                 <span>CNIC Review Disclaimer</span>
               </div>
               <p style={{ fontSize: "0.86rem", color: "var(--text-2)", margin: 0, lineHeight: 1.6 }}>
@@ -260,9 +320,24 @@ export default async function Payments() {
           </div>
 
           {/* Double-Blind Reviews */}
-          <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 9, color: "var(--text)", fontWeight: 700 }}>
-              <IconStar size={18} color="var(--amber-400)" />
+          <div className="plate" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text)", fontWeight: 700 }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: "var(--warn-soft)",
+                  border: "1px solid var(--warn-border)",
+                  color: "var(--warn-text)",
+                  display: "inline-grid",
+                  placeItems: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <IconStar size={17} />
+              </span>
               <span>Double-Blind Review System</span>
             </div>
             <p style={{ fontSize: "0.86rem", color: "var(--text-2)", margin: 0, lineHeight: 1.6 }}>

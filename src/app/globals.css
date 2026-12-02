@@ -1443,8 +1443,8 @@ th {
 }
 @media (min-width: 900px) {
   .hero-split {
-    grid-template-columns: 1.2fr 0.85fr;
-    gap: clamp(28px, 4vw, 56px);
+    grid-template-columns: 1.12fr 0.96fr;
+    gap: clamp(24px, 3.5vw, 48px);
   }
 }
 .hero-copy {
@@ -1519,6 +1519,60 @@ th {
   border-top: 1px solid var(--line-soft);
   font-size: 0.78rem;
   color: var(--text-3);
+}
+.hero-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 479.98px) {
+  .hero-cat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.hero-cat-card {
+  text-align: start;
+  padding: 11px 12px;
+  border-radius: var(--r-sm);
+  background: var(--graphite-1);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+}
+.hero-cat-card:hover {
+  border-color: var(--violet-400);
+  background: var(--graphite-2);
+  transform: translateY(-1px);
+}
+.hero-carousel-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--graphite-1);
+  border: 1px solid var(--line);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.hero-carousel-btn:hover {
+  border-color: var(--violet-400);
+  background: var(--violet-soft);
+  color: var(--violet-400);
+}
+.hero-carousel-dot {
+  height: 6px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.22s ease, background-color 0.22s ease;
 }
 
 /* ---------- 9. Workspace tabs ---------- */
