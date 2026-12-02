@@ -12,6 +12,11 @@ export type Settings = {
   commissionRateBps: number;
 };
 
+const SETTINGS_TTL_MS = 120_000;
+const gSettings = globalThis as unknown as {
+  __kaamSettingsCache?: { data: Settings; expiresAt: number };
+};
+
 /** Runtime settings: admin-editable values in app_settings override env defaults. */
 export async function getSettings(): Promise<Settings> {
   if (!(await isPostgresAvailable())) {
@@ -27,10 +32,14 @@ export async function getSettings(): Promise<Settings> {
       commissionRateBps: Number(store.appSettings.get("commission_rate_bps") ?? defaults.commissionRateBps),
     };
   }
+  const cached = gSettings.__kaamSettingsCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
   const rows = await q<{ key: string; value: string }>("SELECT key, value FROM app_settings");
   const m = new Map(rows.map((r) => [r.key, r.value]));
   const policy = m.get("identity_policy") as IdentityPolicy | undefined;
-  return {
+  const data: Settings = {
     identityPolicy:
       policy && ["open", "pending_ok", "verified_only"].includes(policy) ? policy : defaults.identityPolicy,
     matchRadiusKm: Number(m.get("match_radius_km") ?? defaults.matchRadiusKm),
@@ -40,6 +49,8 @@ export async function getSettings(): Promise<Settings> {
     expandUrgentMinutes: Number(m.get("expand_urgent_minutes") ?? defaults.expandUrgentMinutes),
     commissionRateBps: Number(m.get("commission_rate_bps") ?? defaults.commissionRateBps),
   };
+  gSettings.__kaamSettingsCache = { data, expiresAt: Date.now() + SETTINGS_TTL_MS };
+  return data;
 }
 
 export async function setSetting(key: string, value: string, adminId: string) {
@@ -53,6 +64,7 @@ export async function setSetting(key: string, value: string, adminId: string) {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
     [key, value, adminId],
   );
+  delete gSettings.__kaamSettingsCache;
 }
 
 /** SQL fragment: worker identity statuses allowed to see/bid under the policy. */

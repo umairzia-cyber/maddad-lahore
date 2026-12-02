@@ -88,6 +88,15 @@ const LAHORE_AREAS: [string, string, number, number][] = [
 export async function ensureReferenceData(): Promise<void> {
   if (g.__referenceDataDone) return;
   try {
+    // Fast-path: if migrations & seed already ran (16 categories + 20 areas), skip all 45 bootstrap DDL queries!
+    const existing = await one<{ c: number; a: number }>(
+      `SELECT (SELECT count(*)::int FROM service_categories) AS c, (SELECT count(*)::int FROM service_areas) AS a`,
+    ).catch(() => null);
+    if (existing && existing.c >= 16 && existing.a >= 20) {
+      g.__referenceDataDone = true;
+      return;
+    }
+
     const cityRow = await one<{ id: number }>(
       `INSERT INTO cities (slug, name, active) VALUES ('lahore','Lahore',true)
        ON CONFLICT (slug) DO UPDATE SET active=true RETURNING id`

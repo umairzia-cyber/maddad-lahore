@@ -476,6 +476,17 @@ export async function getPrivateDetails(user: SessionUser, jobId: string): Promi
   return d;
 }
 
+const REF_DATA_TTL_MS = 300_000;
+const gRef = globalThis as unknown as {
+  __kaamRefCache?: {
+    data: {
+      categories: { id: number; name: string; slug: string; name_ur?: string; typical_min_pkr?: number | null; typical_max_pkr?: number | null }[];
+      areas: { id: number; name: string; name_ur?: string; lat: number; lng: number }[];
+    };
+    expiresAt: number;
+  };
+};
+
 export async function categoriesAndAreas() {
   if (!(await isPostgresAvailable())) {
     return {
@@ -490,6 +501,10 @@ export async function categoriesAndAreas() {
       areas: getAreas().map(a => ({ id: a.id, name: a.name, name_ur: a.name_ur, lat: a.lat, lng: a.lng })),
     };
   }
+  const cached = gRef.__kaamRefCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
   const [categories, areas] = await Promise.all([
     q<{ id: number; name: string; slug: string; name_ur?: string; typical_min_pkr?: number | null; typical_max_pkr?: number | null }>(
       `SELECT id, name, slug, name_ur, typical_min_pkr, typical_max_pkr FROM service_categories WHERE active ORDER BY sort_order, name`,
@@ -500,5 +515,7 @@ export async function categoriesAndAreas() {
       [ACTIVE_CITY_SLUG],
     ),
   ]);
-  return { categories, areas };
+  const data = { categories, areas };
+  gRef.__kaamRefCache = { data, expiresAt: Date.now() + REF_DATA_TTL_MS };
+  return data;
 }
