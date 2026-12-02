@@ -761,6 +761,7 @@ a:hover {
 
 /* ---------- 4. Clean Surfaces & Cards ---------- */
 .plate,
+.plate-bolted,
 .card,
 .interactive-panel {
   position: relative;
@@ -768,6 +769,14 @@ a:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   box-shadow: var(--sh-2);
+}
+.plate-bolted {
+  padding: var(--s-5);
+}
+.stack-md {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
 }
 .card {
   padding: var(--s-5);
@@ -783,6 +792,7 @@ a:hover {
   gap: var(--s-4);
 }
 @media (min-width: 640px) {
+  .plate-bolted,
   .card,
   .interactive-panel {
     padding: var(--s-6);
