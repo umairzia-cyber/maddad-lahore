@@ -363,105 +363,41 @@ export function Hero({
             </p>
           )}
 
-          {/* Dual Action Choices */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
-              gap: 14,
-              margin: "16px 0 14px",
-              width: "100%",
-            }}
-          >
-            {/* OPTION 1: POST REQUEST & COMPARE QUOTES */}
-            <div
-              style={{
-                padding: "18px",
-                borderRadius: "var(--r-md)",
-                background: "var(--graphite-2)",
-                border: "1px solid var(--emerald-line)",
-                boxShadow: "var(--sh-2)",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
+          {/* Crisp Primary & Secondary Hero Actions */}
+          <div className="hero-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onPost()}
             >
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--emerald-700)", letterSpacing: "0.06em" }}>
-                    {locale === "ur" ? "مدد چاہیے" : "Need Help"}
-                  </span>
-                </div>
-                <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
-                  {locale === "ur" ? "اپنی ضرورت پوسٹ کریں اور ریٹس لیں" : "Post What You Need & Compare Quotes"}
-                </h3>
-                <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
-                  {locale === "ur"
-                    ? "مہندی، درزی، ٹیوشن، صفائی، شفٹنگ یا مرمت؟ 30 سیکنڈ میں پوسٹ کریں اور قریبی لوگوں سے براہ راست ریٹس حاصل کریں۔"
-                    : "Need a mehndi artist, darzi, tutor, maid, loader, or repair? Post in 30 seconds and compare private quotes from nearby pros."}
-                </p>
-              </div>
+              <IconPlus size={16} aria-hidden="true" />
+              <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
+            </button>
 
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => onPost()}
-                style={{ width: "100%", justifyContent: "center" }}
-              >
-                <IconPlus size={16} aria-hidden="true" />
-                <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
-              </button>
-            </div>
-
-            {/* OPTION 2: OFFER SERVICES OR FIND LOCAL GIGS */}
-            <div
-              style={{
-                padding: "18px",
-                borderRadius: "var(--r-md)",
-                background: "var(--graphite-2)",
-                border: "1px solid var(--line)",
-                boxShadow: "var(--sh-2)",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onJoin}
             >
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--warn)", letterSpacing: "0.06em" }}>
-                    {locale === "ur" ? "سروس فراہم کریں · لانچ آفر" : "Offer Services · Launch Offer"}
-                  </span>
-                </div>
-                <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
-                  {locale === "ur" ? "لاہور میں اپنے ہنر سے کام حاصل کریں" : "Find Clients & Gigs Across Lahore"}
-                </h3>
-                <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
-                  {locale === "ur"
-                    ? "شناختی کارڈ کی تصدیق کریں، لاہور کے علاقے چنیں اور قریبی درخواستوں پر براہ راست ریٹ بھیجیں۔"
-                    : "Verify your CNIC in 1 minute, choose your Lahore neighbourhoods, and send private quotes to nearby clients."}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={onJoin}
-                style={{ width: "100%", justifyContent: "center" }}
-              >
-                <IconBriefcase size={15} aria-hidden="true" />
-                <span>
-                  {user?.is_worker
-                    ? locale === "ur"
-                      ? "پرووائیڈر ہب کھولیں"
-                      : "Open Provider Hub"
-                    : locale === "ur"
-                    ? "اپنی سروس رجسٹر کریں"
-                    : "Offer Your Services"}
+              <IconBriefcase size={15} aria-hidden="true" />
+              <span>
+                {user?.is_worker
+                  ? locale === "ur"
+                    ? "پرووائیڈر ہب کھولیں"
+                    : "Open Provider Hub"
+                  : locale === "ur"
+                  ? "سروس فراہم کریں"
+                  : "Offer Services"}
+              </span>
+              {!user?.is_worker && (
+                <span
+                  className="pill pill-ok"
+                  style={{ fontSize: "0.68rem", padding: "1px 7px", marginInlineStart: 2 }}
+                >
+                  {locale === "ur" ? "0% لانچ" : "0% Launch"}
                 </span>
-              </button>
-            </div>
+              )}
+            </button>
           </div>
 
           <div className="hero-reassurance">
