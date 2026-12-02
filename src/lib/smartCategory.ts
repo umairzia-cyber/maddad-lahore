@@ -32,8 +32,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 9,
     slug: "beauty-salon",
-    name: "Home Salon & Beauty",
-    nameUr: "بیوٹی پارلر و ہوم سیلون",
+    name: "Salon & Mehndi",
+    nameUr: "سیلون و مہندی",
     keywords: [
       "mehndi", "mehendi", "mehndee", "henna", "hina",
       "makeup", "make up", "make-up", "bridal", "party makeup",
@@ -47,8 +47,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 10,
     slug: "home-care",
-    name: "Maids & Home Care",
-    nameUr: "ملازمہ و گھریلو صفائی",
+    name: "Maids & Cleaning",
+    nameUr: "ملازمہ و صفائی",
     keywords: [
       "maid", "house maid", "kamwali", "kaam wali", "kam wali",
       "safai", "cleaning", "deep cleaning", "deep clean", "house cleaning",
@@ -62,7 +62,7 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 1,
     slug: "plumbing",
-    name: "Plumbing & Sanitary",
+    name: "Plumbing",
     nameUr: "پلمبنگ و سینیٹری",
     keywords: [
       "plumber", "plumbing", "pipe", "paip", "pipeline", "leak", "leek", "leakage", "seepage",
@@ -75,8 +75,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 2,
     slug: "electrical",
-    name: "Electrical & Wiring",
-    nameUr: "الیکٹریکل و وائرنگ",
+    name: "Electrical",
+    nameUr: "الیکٹریکل و یو پی ایس",
     keywords: [
       "electrician", "electrical", "electric", "bijli", "current", "short circuit", "sparking",
       "wiring", "wire", "cable", "breaker", "db", "distribution box", "mcb", "fuse",
@@ -89,8 +89,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 4,
     slug: "appliances",
-    name: "AC & Appliance Repair",
-    nameUr: "اے سی اور گھریلو اپلائنسز مرمت",
+    name: "AC & Appliances",
+    nameUr: "اے سی و اپلائنسز",
     keywords: [
       "ac", "air conditioner", "split ac", "inverter ac", "ac service", "ac gas", "ac repair", "cooling",
       "fridge", "refrigerator", "freezer", "deep freezer",
@@ -103,8 +103,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 5,
     slug: "carpentry",
-    name: "Carpentry & Woodwork",
-    nameUr: "کارپینٹری اور لکڑی کا کام",
+    name: "Carpentry",
+    nameUr: "کارپینٹری و فرنیچر",
     keywords: [
       "carpenter", "carpentry", "wood", "woodwork", "lakri", "door", "darwaza", "handle",
       "lock", "taala", "lock change", "cylinder", "hinge", "kabza",
@@ -116,8 +116,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 11,
     slug: "tailoring",
-    name: "Tailoring & Stitching (Darzi)",
-    nameUr: "درزی و سلائی کڑھائی",
+    name: "Darzi & Stitching",
+    nameUr: "درزی و سلائی",
     keywords: [
       "darzi", "tailor", "tailoring", "stitch", "stitching", "silai", "silaai", "kapray",
       "suit stitching", "shalwar kameez", "kameez", "lehnga", "lehenga", "kurta", "abaya",
@@ -128,8 +128,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 7,
     slug: "education",
-    name: "Tutoring & Home Tuition",
-    nameUr: "ٹیوشن، قرآن و تعلیم",
+    name: "Home Tuition",
+    nameUr: "ہوم و قرآن ٹیوشن",
     keywords: [
       "tutor", "tutoring", "tuition", "home tutor", "teacher", "ostad", "ustani",
       "o level", "o-level", "a level", "a-level", "matric", "fsc", "mdcat", "ecat", "ielts",
@@ -140,8 +140,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 12,
     slug: "moving-delivery",
-    name: "Moving, Shifting & Delivery",
-    nameUr: "شفٹنگ، لوڈر و ڈلیوری",
+    name: "Shifting & Loader",
+    nameUr: "شفٹنگ و لوڈر",
     keywords: [
       "moving", "mover", "movers", "shifting", "house shifting", "home shifting", "office shifting",
       "packer", "packers", "loader", "shezore", "suzuki", "mazda", "truck", "pickup", "delivery",
@@ -152,8 +152,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 13,
     slug: "events-catering",
-    name: "Events, Catering & Photography",
-    nameUr: "ایونٹس، کیٹرنگ و فوٹوگرافی",
+    name: "Events & Catering",
+    nameUr: "ایونٹس و کیٹرنگ",
     keywords: [
       "catering", "daig", "deg", "biryani", "event", "events", "decor", "decoration", "balloon",
       "dholki", "mayun", "nikkah", "nikah", "mehndi decor", "stage", "birthday", "wedding",
@@ -164,8 +164,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 14,
     slug: "auto-mechanics",
-    name: "Car & Bike Services",
-    nameUr: "کار واش و مکینک سروس",
+    name: "Car & Bike",
+    nameUr: "کار و بائیک سروس",
     keywords: [
       "car wash", "detailing", "car polish", "mechanic", "car mechanic", "bike mechanic", "tuning",
       "puncture", "tyre", "tire", "car battery", "jumpstart", "oil change", "car ac", "denting",
@@ -175,8 +175,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 15,
     slug: "digital-tech",
-    name: "IT, Design & Digital Help",
-    nameUr: "کمپیوٹر، ڈیزائن و آئی ٹی",
+    name: "IT & Digital",
+    nameUr: "آئی ٹی و ڈیزائن",
     keywords: [
       "laptop", "computer", "pc", "windows", "wifi", "wi-fi", "router", "cctv", "camera install",
       "website", "web design", "graphic design", "logo", "cv", "resume", "excel", "social media",
@@ -187,8 +187,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 8,
     slug: "jobs-work",
-    name: "Local Jobs, Staff & Gigs",
-    nameUr: "مقامی ملازمتیں، ڈرائیور و گگز",
+    name: "Local Gigs",
+    nameUr: "مقامی گگز و سٹاف",
     keywords: [
       "driver", "personal driver", "family driver", "guard", "security guard", "chowkidar",
       "office boy", "helper", "shop staff", "salesman", "cashier", "receptionist", "part time",
@@ -199,7 +199,7 @@ const CATEGORY_RULES: CategoryRule[] = [
   {
     id: 6,
     slug: "painting",
-    name: "Painting & Renovation",
+    name: "Painting & Decor",
     nameUr: "پینٹنگ و تزئین",
     keywords: [
       "painter", "painting", "paint", "rang", "rung", "wall paint", "distemper", "plastic emulsion",

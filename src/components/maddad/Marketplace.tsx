@@ -155,137 +155,124 @@ export function Hero({
   const [carouselPage, setCarouselPage] = useState(0);
   const touchStartXRef = useRef<number | null>(null);
 
-  // Unified canonical 16 Lahore categories (matches DB sort_order 1–16 & Mobile shortLabel 1:1)
-  const showcaseCategories = [
-    {
-      slug: "beauty-salon",
+  // Visual metadata (3D artwork + Lahore subtitle hints) keyed by canonical slug.
+  // Category titles and sort order come directly from Postgres (`categories` prop) so Web & Mobile stay 1:1.
+  const SHOWCASE_MEDIA_BY_SLUG: Record<string, { image: string; subEn: string; subUr: string }> = {
+    "beauty-salon": {
       image: "/icons/categories/beauty-salon.png",
-      en: "Salon & Mehndi",
-      ur: "سیلون و مہندی",
       subEn: "Bridal, makeup & home parlour",
       subUr: "مہندی، میک اپ اور گھر پر سیلون",
     },
-    {
-      slug: "home-care",
+    "home-care": {
       image: "/icons/categories/home-care.png",
-      en: "Maids & Cleaning",
-      ur: "ملازمہ و صفائی",
       subEn: "House help, cooks, sofa & tank wash",
       subUr: "گھریلو صفائی، باورچی اور ٹینکی واش",
     },
-    {
-      slug: "tailoring",
+    tailoring: {
       image: "/icons/categories/tailoring.png",
-      en: "Darzi & Stitching",
-      ur: "درزی و سلائی",
       subEn: "Ladies & gents suits, alterations",
       subUr: "لیڈیز و جینٹس سلائی اور آلٹریشن",
     },
-    {
-      slug: "education",
+    education: {
       image: "/icons/categories/education.png",
-      en: "Home Tuition",
-      ur: "ہوم و قرآن ٹیوشن",
       subEn: "O/A-Levels, Matric/FSc, Qari & IELTS",
       subUr: "او/اے لیولز، میٹرک اور قرآن ٹیوٹر",
     },
-    {
-      slug: "moving-delivery",
+    "moving-delivery": {
       image: "/icons/categories/moving-delivery.png",
-      en: "Shifting & Loader",
-      ur: "شفٹنگ و لوڈر",
       subEn: "House shifting, Suzuki, Shezore & delivery",
       subUr: "گھر شفٹنگ، سوزوکی، شہزور اور ڈلیوری",
     },
-    {
-      slug: "events-catering",
+    "events-catering": {
       image: "/icons/categories/events-catering.png",
-      en: "Events & Catering",
-      ur: "ایونٹس و کیٹرنگ",
       subEn: "Daig, decor, photography & sound",
       subUr: "دیگ، سجاوٹ، فوٹوگرافی اور ساؤنڈ",
     },
-    {
-      slug: "appliances",
+    appliances: {
       image: "/icons/categories/appliances.png",
-      en: "AC & Appliances",
-      ur: "اے سی و اپلائنسز",
       subEn: "Split AC service, fridge, UPS & washer",
       subUr: "اے سی سروس، فریج، یو پی ایس اور واشنگ مشین",
     },
-    {
-      slug: "plumbing",
+    plumbing: {
       image: "/icons/categories/plumbing.png",
-      en: "Plumbing",
-      ur: "پلمبنگ و سینیٹری",
       subEn: "Leaks, geysers, motors & sanitary fittings",
       subUr: "لیکیج، گیزر، موٹر اور سینیٹری فٹنگ",
     },
-    {
-      slug: "electrical",
+    electrical: {
       image: "/icons/categories/electrical.png",
-      en: "Electrical",
-      ur: "الیکٹریکل و یو پی ایس",
       subEn: "Wiring, breakers, fans, UPS & solar",
       subUr: "وائرنگ، بریکرز، پنکھے اور یو پی ایس",
     },
-    {
-      slug: "carpentry",
+    carpentry: {
       image: "/icons/categories/carpentry.svg",
-      en: "Carpentry",
-      ur: "کارپینٹری و فرنیچر",
       subEn: "Doors, locks, cabinets & wood polish",
       subUr: "دروازے، تالے، الماری اور فرنیچر مرمت",
     },
-    {
-      slug: "painting",
+    painting: {
       image: "/icons/categories/painting.png",
-      en: "Painting & Decor",
-      ur: "پینٹنگ و تزئین",
       subEn: "Interior, exterior, wall putty & polish",
       subUr: "اندرونی و بیرونی پینٹ، پٹی اور پالش",
     },
-    {
-      slug: "home-repairs",
+    "home-repairs": {
       image: "/icons/categories/home-repairs.png",
-      en: "Home Repairs",
-      ur: "گھریلو مرمت",
       subEn: "Handyman, drilling, curtains & quick fixes",
       subUr: "ہینڈی مین، ڈرلنگ، پردے اور چھوٹی مرمت",
     },
-    {
-      slug: "auto-mechanics",
+    "auto-mechanics": {
       image: "/icons/categories/auto-mechanics.svg",
-      en: "Car & Bike",
-      ur: "کار و بائیک سروس",
       subEn: "Doorstep wash, detailing & mechanic",
       subUr: "گھر پر کار واش، ڈیٹیلنگ اور مکینک",
     },
-    {
-      slug: "digital-tech",
+    "digital-tech": {
       image: "/icons/categories/digital-tech.png",
-      en: "IT & Digital",
-      ur: "آئی ٹی و ڈیزائن",
       subEn: "Laptop repair, Wi-Fi, CCTV & design",
       subUr: "لیپ ٹاپ، وائی فائی، سی سی ٹی وی اور ڈیزائن",
     },
-    {
-      slug: "jobs-work",
+    "jobs-work": {
       image: "/icons/categories/jobs-work.svg",
-      en: "Local Gigs",
-      ur: "مقامی گگز و سٹاف",
       subEn: "Drivers, office help, dispatch & shift work",
       subUr: "ڈرائیور، آفس ہیلپ، ڈیلیوری اور سٹاف",
     },
-    {
-      slug: "other-services",
+    "other-services": {
       image: "/icons/categories/other-services.svg",
-      en: "General Help",
-      ur: "دیگر مقامی مدد",
       subEn: "Errands, custom requests & local support",
       subUr: "روزمرہ کام اور دیگر مقامی مدد",
     },
+  };
+
+  const FALLBACK_SHOWCASE_ORDER: Array<{ slug: string; name: string; name_ur: string }> = [
+    { slug: "beauty-salon", name: "Salon & Mehndi", name_ur: "سیلون و مہندی" },
+    { slug: "home-care", name: "Maids & Cleaning", name_ur: "ملازمہ و صفائی" },
+    { slug: "tailoring", name: "Darzi & Stitching", name_ur: "درزی و سلائی" },
+    { slug: "education", name: "Home Tuition", name_ur: "ہوم و قرآن ٹیوشن" },
+    { slug: "moving-delivery", name: "Shifting & Loader", name_ur: "شفٹنگ و لوڈر" },
+    { slug: "events-catering", name: "Events & Catering", name_ur: "ایونٹس و کیٹرنگ" },
+    { slug: "appliances", name: "AC & Appliances", name_ur: "اے سی و اپلائنسز" },
+    { slug: "plumbing", name: "Plumbing", name_ur: "پلمبنگ و سینیٹری" },
+    { slug: "electrical", name: "Electrical", name_ur: "الیکٹریکل و یو پی ایس" },
+    { slug: "carpentry", name: "Carpentry", name_ur: "کارپینٹری و فرنیچر" },
+    { slug: "painting", name: "Painting & Decor", name_ur: "پینٹنگ و تزئین" },
+    { slug: "home-repairs", name: "Home Repairs", name_ur: "گھریلو مرمت" },
+    { slug: "auto-mechanics", name: "Car & Bike", name_ur: "کار و بائیک سروس" },
+    { slug: "digital-tech", name: "IT & Digital", name_ur: "آئی ٹی و ڈیزائن" },
+    { slug: "jobs-work", name: "Local Gigs", name_ur: "مقامی گگز و سٹاف" },
+    { slug: "other-services", name: "General Help", name_ur: "دیگر مقامی مدد" },
   ];
+
+  const sourceCategories =
+    categories && categories.length > 0 ? categories : FALLBACK_SHOWCASE_ORDER;
+
+  const showcaseCategories = sourceCategories.map((c) => {
+    const media = SHOWCASE_MEDIA_BY_SLUG[c.slug] ?? SHOWCASE_MEDIA_BY_SLUG["other-services"];
+    return {
+      slug: c.slug,
+      image: media.image,
+      en: c.name,
+      ur: c.name_ur || c.name,
+      subEn: media.subEn,
+      subUr: media.subUr,
+    };
+  });
 
   const pageSize = 4;
   const totalPages = Math.ceil(showcaseCategories.length / pageSize);

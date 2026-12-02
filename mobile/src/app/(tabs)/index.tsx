@@ -669,7 +669,7 @@ export default function ExploreScreen() {
                     return (
                       <CategoryTile
                         key={c.id}
-                        label={locale === "ur" ? v.shortLabelUr : v.shortLabel}
+                        label={locale === "ur" ? (c.name_ur || v.shortLabelUr) : (c.name || v.shortLabel)}
                         icon={v.icon}
                         tintColor={v.color}
                         tintBg={isDark ? v.bgDark : v.bgLight}
@@ -685,7 +685,7 @@ export default function ExploreScreen() {
                     return (
                       <CategoryTile
                         key={c.id}
-                        label={locale === "ur" ? v.shortLabelUr : v.shortLabel}
+                        label={locale === "ur" ? (c.name_ur || v.shortLabelUr) : (c.name || v.shortLabel)}
                         icon={v.icon}
                         tintColor={v.color}
                         tintBg={isDark ? v.bgDark : v.bgLight}

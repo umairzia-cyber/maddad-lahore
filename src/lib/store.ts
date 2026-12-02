@@ -239,22 +239,22 @@ const CITIES: City[] = [
 ];
 
 const CATEGORIES: Category[] = [
-  { id: 9,  slug: "beauty-salon",    name: "Home Salon, Mehndi & Makeup",    name_ur: "ہوم سیلون، مہندی و میک اپ",     sort_order: 1,  active: true, typical_min_pkr: 1500, typical_max_pkr: 8000 },
-  { id: 10, slug: "home-care",       name: "Maids, Cleaning & Home Help",    name_ur: "ملازمہ، صفائی و گھریلو مدد",    sort_order: 2,  active: true, typical_min_pkr: 1500, typical_max_pkr: 6000 },
-  { id: 11, slug: "tailoring",       name: "Tailoring & Stitching (Darzi)",  name_ur: "درزی و سلائی کڑھائی",           sort_order: 3,  active: true, typical_min_pkr: 1200, typical_max_pkr: 6000 },
-  { id: 7,  slug: "education",       name: "Tutoring & Home Tuition",        name_ur: "ٹیوشن، قرآن و تعلیم",           sort_order: 4,  active: true, typical_min_pkr: 5000, typical_max_pkr: 20000 },
-  { id: 12, slug: "moving-delivery", name: "Moving, Shifting & Delivery",    name_ur: "شفٹنگ، لوڈر و ڈلیوری",          sort_order: 5,  active: true, typical_min_pkr: 2500, typical_max_pkr: 15000 },
-  { id: 13, slug: "events-catering", name: "Events, Catering & Photography", name_ur: "ایونٹس، کیٹرنگ و فوٹوگرافی",    sort_order: 6,  active: true, typical_min_pkr: 5000, typical_max_pkr: 35000 },
-  { id: 4,  slug: "appliances",      name: "AC, Fridge & Appliances",        name_ur: "اے سی، فریج و اپلائنسز",        sort_order: 7,  active: true, typical_min_pkr: 1500, typical_max_pkr: 6000 },
-  { id: 1,  slug: "plumbing",        name: "Plumbing",                       name_ur: "پلمبنگ و سینیٹری",             sort_order: 8,  active: true, typical_min_pkr: 1200, typical_max_pkr: 4500 },
-  { id: 2,  slug: "electrical",      name: "Electrical",                     name_ur: "الیکٹریکل و یو پی ایس",         sort_order: 9,  active: true, typical_min_pkr: 1000, typical_max_pkr: 4000 },
-  { id: 5,  slug: "carpentry",       name: "Carpentry & Furniture",          name_ur: "کارپینٹری و فرنیچر",            sort_order: 10, active: true, typical_min_pkr: 1800, typical_max_pkr: 6500 },
-  { id: 6,  slug: "painting",        name: "Painting & Renovation",          name_ur: "پینٹنگ و تزئین",                sort_order: 11, active: true, typical_min_pkr: 3000, typical_max_pkr: 18000 },
-  { id: 3,  slug: "home-repairs",    name: "Home Repairs & Handyman",        name_ur: "گھریلو مرمت و ہینڈی مین",       sort_order: 12, active: true, typical_min_pkr: 1500, typical_max_pkr: 5000 },
-  { id: 14, slug: "auto-mechanics",  name: "Car & Bike Services",            name_ur: "کار واش و مکینک سروس",          sort_order: 13, active: true, typical_min_pkr: 1000, typical_max_pkr: 5000 },
-  { id: 15, slug: "digital-tech",    name: "IT, Design & Digital Help",      name_ur: "کمپیوٹر، ڈیزائن و آئی ٹی",      sort_order: 14, active: true, typical_min_pkr: 1500, typical_max_pkr: 15000 },
-  { id: 8,  slug: "jobs-work",       name: "Local Jobs, Staff & Gigs",       name_ur: "مقامی ملازمتیں، ڈرائیور و گگز", sort_order: 15, active: true, typical_min_pkr: 2000, typical_max_pkr: 15000 },
-  { id: 16, slug: "other-services",  name: "General Help & Other",           name_ur: "دیگر مقامی سروسز و مدد",        sort_order: 16, active: true, typical_min_pkr: 1000, typical_max_pkr: 5000 },
+  { id: 9,  slug: "beauty-salon",    name: "Salon & Mehndi",    name_ur: "سیلون و مہندی",        sort_order: 1,  active: true, typical_min_pkr: 1500, typical_max_pkr: 8000 },
+  { id: 10, slug: "home-care",       name: "Maids & Cleaning",  name_ur: "ملازمہ و صفائی",       sort_order: 2,  active: true, typical_min_pkr: 1500, typical_max_pkr: 6000 },
+  { id: 11, slug: "tailoring",       name: "Darzi & Stitching", name_ur: "درزی و سلائی",         sort_order: 3,  active: true, typical_min_pkr: 1200, typical_max_pkr: 6000 },
+  { id: 7,  slug: "education",       name: "Home Tuition",      name_ur: "ہوم و قرآن ٹیوشن",     sort_order: 4,  active: true, typical_min_pkr: 5000, typical_max_pkr: 20000 },
+  { id: 12, slug: "moving-delivery", name: "Shifting & Loader", name_ur: "شفٹنگ و لوڈر",         sort_order: 5,  active: true, typical_min_pkr: 2500, typical_max_pkr: 15000 },
+  { id: 13, slug: "events-catering", name: "Events & Catering", name_ur: "ایونٹس و کیٹرنگ",      sort_order: 6,  active: true, typical_min_pkr: 5000, typical_max_pkr: 35000 },
+  { id: 4,  slug: "appliances",      name: "AC & Appliances",   name_ur: "اے سی و اپلائنسز",      sort_order: 7,  active: true, typical_min_pkr: 1500, typical_max_pkr: 6000 },
+  { id: 1,  slug: "plumbing",        name: "Plumbing",          name_ur: "پلمبنگ و سینیٹری",     sort_order: 8,  active: true, typical_min_pkr: 1200, typical_max_pkr: 4500 },
+  { id: 2,  slug: "electrical",      name: "Electrical",        name_ur: "الیکٹریکل و یو پی ایس", sort_order: 9,  active: true, typical_min_pkr: 1000, typical_max_pkr: 4000 },
+  { id: 5,  slug: "carpentry",       name: "Carpentry",         name_ur: "کارپینٹری و فرنیچر",    sort_order: 10, active: true, typical_min_pkr: 1800, typical_max_pkr: 6500 },
+  { id: 6,  slug: "painting",        name: "Painting & Decor",  name_ur: "پینٹنگ و تزئین",        sort_order: 11, active: true, typical_min_pkr: 3000, typical_max_pkr: 18000 },
+  { id: 3,  slug: "home-repairs",    name: "Home Repairs",      name_ur: "گھریلو مرمت",          sort_order: 12, active: true, typical_min_pkr: 1500, typical_max_pkr: 5000 },
+  { id: 14, slug: "auto-mechanics",  name: "Car & Bike",        name_ur: "کار و بائیک سروس",     sort_order: 13, active: true, typical_min_pkr: 1000, typical_max_pkr: 5000 },
+  { id: 15, slug: "digital-tech",    name: "IT & Digital",      name_ur: "آئی ٹی و ڈیزائن",      sort_order: 14, active: true, typical_min_pkr: 1500, typical_max_pkr: 15000 },
+  { id: 8,  slug: "jobs-work",       name: "Local Gigs",        name_ur: "مقامی گگز و سٹاف",     sort_order: 15, active: true, typical_min_pkr: 2000, typical_max_pkr: 15000 },
+  { id: 16, slug: "other-services",  name: "General Help",      name_ur: "دیگر مقامی مدد",       sort_order: 16, active: true, typical_min_pkr: 1000, typical_max_pkr: 5000 },
 ];
 
 const AREAS_RAW: [string, string, number, number][] = [
