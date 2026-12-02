@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -40,6 +40,20 @@ export function ProviderHomeView() {
     queryFn: api.getWallet,
     enabled: Boolean(user?.is_worker),
   });
+
+  const refetchWorkerJobs = workerJobsQ.refetch;
+  const refetchProfile = profileQ.refetch;
+  const refetchWallet = walletQ.refetch;
+  const isWorkerUser = Boolean(user?.is_worker);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isWorkerUser) return;
+      void refetchWorkerJobs();
+      void refetchProfile();
+      void refetchWallet();
+    }, [isWorkerUser, refetchWorkerJobs, refetchProfile, refetchWallet]),
+  );
 
   const profile = profileQ.data?.profile;
   const wallet = walletQ.data;

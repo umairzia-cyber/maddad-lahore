@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -52,7 +52,7 @@ export default function ExploreScreen() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedType, setSelectedType] = useState("all");
   const [sortBy, setSortBy] = useState<"nearest" | "newest">("nearest");
-  const [showExamples, setShowExamples] = useState(false);
+  const [examplesPref, setExamplesPref] = useState<"auto" | "show" | "hide">("auto");
   const [filterOpen, setFilterOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [allCatsOpen, setAllCatsOpen] = useState(false);
@@ -72,6 +72,13 @@ export default function ExploreScreen() {
         limit: 40,
       }),
   });
+
+  // Auto-refresh whenever Explore comes back into focus so Web <-> Mobile listings stay live
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
 
   const areaCoordMap = useMemo(() => {
     const map = new Map<string, { lat: number; lng: number }>();
@@ -100,10 +107,13 @@ export default function ExploreScreen() {
   const allItems = useMemo(() => data?.items ?? [], [data]);
   const realItems = useMemo(() => allItems.filter((j) => !j.is_demo), [allItems]);
   const demoItems = useMemo(() => allItems.filter((j) => j.is_demo), [allItems]);
+  const showingExamples =
+    examplesPref === "show" || (examplesPref === "auto" && realItems.length === 0 && demoItems.length > 0);
+  const isSampleFallback = examplesPref === "auto" && realItems.length === 0 && demoItems.length > 0;
   const visibleItems = useMemo(
-    () => enrichWithDistance(showExamples ? [...realItems, ...demoItems] : realItems),
+    () => enrichWithDistance(showingExamples ? [...realItems, ...demoItems] : realItems),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [realItems, demoItems, showExamples, userLocation?.lat, userLocation?.lng, sortBy, areaCoordMap],
+    [realItems, demoItems, showingExamples, userLocation?.lat, userLocation?.lng, sortBy, areaCoordMap],
   );
 
   const topCategories = useMemo(() => categories.slice(0, 7), [categories]);
@@ -737,9 +747,20 @@ export default function ExploreScreen() {
 
             {/* Results Count + Nearest Sort + Examples Toggle */}
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15, letterSpacing: -0.2 }}>
-                {visibleItems.length} {locale === "ur" ? "لاہور اشتہارات" : "Lahore Listings"}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15, letterSpacing: -0.2 }}>
+                  {visibleItems.length}{" "}
+                  {isSampleFallback
+                    ? locale === "ur" ? "مثالیں" : "Sample Listings"
+                    : selectedType === "service_request"
+                    ? locale === "ur" ? "لائیو درخواستیں" : "Open Requests"
+                    : selectedType === "service_offer"
+                    ? locale === "ur" ? "سروس آفرز" : "Service Offers"
+                    : selectedType === "job_opportunity"
+                    ? locale === "ur" ? "مقامی گگز" : "Local Gigs"
+                    : locale === "ur" ? "لاہور اشتہارات" : "Lahore Listings"}
+                </Text>
+              </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 {typeof userLocation?.lat === "number" && (
                   <Pressable
@@ -769,16 +790,23 @@ export default function ExploreScreen() {
                   <Pressable
                     onPress={() => {
                       tapHaptic("selection");
-                      setShowExamples((v) => !v);
+                      setExamplesPref(showingExamples ? "hide" : "show");
                     }}
                   >
                     <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 12.5 }}>
-                      {showExamples ? "Hide examples" : `Examples (${demoItems.length})`}
+                      {showingExamples ? "Hide examples" : `Examples (${demoItems.length})`}
                     </Text>
                   </Pressable>
                 )}
               </View>
             </View>
+            {isSampleFallback && (
+              <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 17 }}>
+                {locale === "ur"
+                  ? "لاہور کی مثالیں دکھائی جا رہی ہیں — آپ کی لائیو پوسٹ فوراً یہاں نظر آئے گی۔"
+                  : "Previewing sample Lahore listings — live ads posted on mobile or web appear here automatically."}
+              </Text>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -788,26 +816,97 @@ export default function ExploreScreen() {
               <SkeletonCard />
               <SkeletonCard />
             </View>
-          ) : (
-            <EmptyState
-              icon="compass-outline"
-              title={locale === "ur" ? "ابھی کوئی لائیو اشتہار نہیں ملا" : "No live listings match right now"}
-              body={
-                locale === "ur"
-                  ? "پہلی درخواست پوسٹ کریں یا لاہور کی مثالیں دیکھیں۔"
-                  : "Post a request in 30 seconds or preview example Lahore listings."
-              }
-              actionLabel={
-                demoItems.length > 0 && !showExamples
-                  ? `Preview examples (${demoItems.length})`
-                  : "Post a Request"
-              }
-              onAction={() => {
-                if (demoItems.length > 0 && !showExamples) setShowExamples(true);
-                else router.push("/(tabs)/post");
-              }}
-            />
-          )
+          ) : (() => {
+            const hasExamples = demoItems.length > 0 && !showingExamples;
+            const emptyMeta =
+              selectedType === "service_offer"
+                ? {
+                    icon: "sparkles-outline" as const,
+                    title: locale === "ur" ? "ابھی کوئی سروس آفر موجود نہیں" : "No service offers listed here yet",
+                    body:
+                      locale === "ur"
+                        ? "30 سیکنڈ میں اپنی ضرورت پوسٹ کریں — قریبی لاہور کاریگر آپ کو خود پرائیویٹ ریٹ بھیجیں گے۔"
+                        : "Tell us what you need in 30 seconds — nearby Lahore pros will send you private quotes directly.",
+                    cta: "Post a Request",
+                    postType: "service_request",
+                  }
+                : selectedType === "job_opportunity"
+                ? {
+                    icon: "briefcase-outline" as const,
+                    title: locale === "ur" ? "ابھی کوئی مقامی گگ موجود نہیں" : "No local gigs posted here yet",
+                    body:
+                      locale === "ur"
+                        ? "ملازمہ، ڈرائیور، ٹیوٹر یا پارٹ ٹائم مدد چاہیے؟ مقامی گگ پوسٹ کریں اور پرائیویٹ آفرز حاصل کریں۔"
+                        : "Hiring a maid, driver, tutor, or part-time helper in Lahore? Post a gig to receive private pitches.",
+                    cta: "Post a Local Gig",
+                    postType: "job_opportunity",
+                  }
+                : selectedType === "service_request"
+                ? {
+                    icon: "megaphone-outline" as const,
+                    title: locale === "ur" ? "ابھی کوئی لائیو درخواست موجود نہیں" : "No open requests here yet",
+                    body:
+                      locale === "ur"
+                        ? "لاہور میں مدد چاہیے؟ 30 سیکنڈ میں درخواست پوسٹ کریں اور قریبی کاریگروں کے ریٹ موازنہ کریں۔"
+                        : "Need help in Lahore? Post a request in 30 seconds and compare private quotes from nearby pros.",
+                    cta: "Post a Request",
+                    postType: "service_request",
+                  }
+                : {
+                    icon: "compass-outline" as const,
+                    title: locale === "ur" ? "ابھی کوئی لائیو اشتہار موجود نہیں" : "No live Lahore listings yet",
+                    body:
+                      locale === "ur"
+                        ? "اپنے علاقے میں پہلی درخواست پوسٹ کریں — قریبی لاہور کاریگر آپ کو پرائیویٹ ریٹ بھیجیں گے۔"
+                        : "Be the first in your area — post a request and nearby Lahore pros will quote privately.",
+                    cta: "Post a Request",
+                    postType: "service_request",
+                  };
+
+            return (
+              <View style={{ gap: 10 }}>
+                <EmptyState
+                  icon={emptyMeta.icon}
+                  title={emptyMeta.title}
+                  body={emptyMeta.body}
+                  actionLabel={hasExamples ? `Preview examples (${demoItems.length})` : emptyMeta.cta}
+                  onAction={() => {
+                    if (hasExamples) {
+                      setExamplesPref("show");
+                    } else {
+                      router.push({
+                        pathname: "/(tabs)/post",
+                        params: {
+                          type: emptyMeta.postType,
+                          ...(selectedCategory !== "all" ? { category: selectedCategory } : {}),
+                        },
+                      });
+                    }
+                  }}
+                />
+                {selectedType === "service_offer" && (
+                  <Pressable
+                    onPress={() => {
+                      tapHaptic("light");
+                      router.push({
+                        pathname: "/(tabs)/post",
+                        params: {
+                          type: "service_offer",
+                          ...(selectedCategory !== "all" ? { category: selectedCategory } : {}),
+                        },
+                      });
+                    }}
+                    style={{ alignSelf: "center", paddingVertical: 6, paddingHorizontal: 12 }}
+                  >
+                    <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: "600" }}>
+                      Offer a service yourself?{" "}
+                      <Text style={{ color: colors.ok, fontWeight: "800" }}>Post a service offer →</Text>
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            );
+          })()
         }
       />
 

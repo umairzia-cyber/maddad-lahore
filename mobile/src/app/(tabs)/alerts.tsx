@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { formatKarachiDate } from "@shared";
@@ -19,6 +19,14 @@ export default function AlertsScreen() {
     enabled: Boolean(user),
     refetchInterval: 20_000,
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      void refetch();
+      void refreshBootstrap();
+    }, [user, refetch, refreshBootstrap]),
+  );
 
   if (!user) {
     return (

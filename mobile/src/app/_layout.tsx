@@ -54,6 +54,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="provider/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="worker/profile" options={{ title: "Provider Hub & Wallet" }} />
         <Stack.Screen name="admin/index" options={{ title: "Moderation & Admin" }} />
+        <Stack.Screen name="settings/index" options={{ title: "App Settings" }} />
         <Stack.Screen name="info/index" options={{ title: "Safety, Payments & Legal" }} />
       </Stack>
       <SplashIntro ready={ready} fontsLoaded={fontsLoaded} />
@@ -62,7 +63,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     BricolageGrotesque_700Bold,
     BricolageGrotesque_800ExtraBold,
   });
@@ -71,7 +72,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AppProvider>
-          <RootNavigator fontsLoaded={fontsLoaded} />
+          <RootNavigator fontsLoaded={fontsLoaded || Boolean(fontError)} />
         </AppProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

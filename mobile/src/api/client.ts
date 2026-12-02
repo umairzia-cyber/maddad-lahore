@@ -75,6 +75,7 @@ async function request<T>(
     body?: unknown;
     formData?: FormData;
     skipAuthClear?: boolean;
+    timeoutMs?: number;
   } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {
@@ -91,19 +92,34 @@ async function request<T>(
     body = JSON.stringify(opts.body);
   }
 
+  const timeoutMs = opts.timeoutMs ?? (opts.formData ? 25_000 : 10_000);
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let timedOut = false;
+  const timer = controller
+    ? setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs)
+    : null;
+
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
       method: opts.method ?? "GET",
       headers,
       body,
+      signal: controller?.signal,
     });
   } catch {
     throw new ApiClientError(
-      "Could not connect to Madadgaar server. Check your internet connection and try again.",
+      timedOut
+        ? "Madadgaar server took too long to respond. Check your Wi-Fi or mobile data and try again."
+        : "Could not connect to Madadgaar server. Check your internet connection and try again.",
       0,
-      "network_error",
+      timedOut ? "timeout" : "network_error",
     );
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   const data = await res.json().catch(() => ({}));
@@ -121,8 +137,8 @@ async function request<T>(
 }
 
 export const api = {
-  // Bootstrap
-  bootstrap: () => request<BootstrapResponse>("/api/v1/bootstrap", { skipAuthClear: true }),
+  // Bootstrap (fast 4s cap so startup never stalls on flaky mobile networks)
+  bootstrap: () => request<BootstrapResponse>("/api/v1/bootstrap", { skipAuthClear: true, timeoutMs: 4_000 }),
 
   // Auth
   requestOtp: (phone: string, channel: "whatsapp" | "sms" = "whatsapp") =>

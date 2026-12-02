@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { ScrollView, Switch, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -9,13 +9,13 @@ import { useApp } from "@/context/AppContext";
 import {
   Avatar,
   Badge,
-  BottomSheetModal,
   Button,
   Card,
   FieldInput,
   MenuRow,
   Notice,
   SegmentedControl,
+  tapHaptic,
 } from "@/components/ui";
 import { getShadow, RADII } from "@/theme/tokens";
 
@@ -26,59 +26,21 @@ export default function ProfileScreen() {
     colors,
     isDark,
     locale,
-    setLocale,
     themeMode,
-    setThemeMode,
     user,
     settings,
     appMode,
     setAppMode,
     signOut,
-    refreshBootstrap,
     showToast,
   } = useApp();
 
-  const [displayName, setDisplayName] = useState(user?.display_name || "");
-  const [prefs, setPrefs] = useState({ in_app: true, push: true, whatsapp: false });
   const [appealText, setAppealText] = useState("");
-  const [editNameOpen, setEditNameOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setDisplayName(user?.display_name || "");
-    if (!user) return;
-    void api
-      .getAccount()
-      .then((res) => setPrefs(res.prefs))
-      .catch(() => undefined);
-  }, [user]);
-
-  const handleSaveName = async () => {
-    setBusy(true);
-    try {
-      await api.updateAccount({ displayName: displayName.trim() });
-      await refreshBootstrap();
-      setEditNameOpen(false);
-      showToast("Name updated.");
-    } catch (e: any) {
-      showToast(e?.message || "Could not save name.", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const togglePref = async (key: "in_app" | "push" | "whatsapp", value: boolean) => {
-    const next = { ...prefs, [key]: value };
-    setPrefs(next);
-    try {
-      await api.updateAccount({ prefs: next });
-      showToast("Notification preference saved.");
-    } catch {
-      showToast("Could not update preference.", "error");
-    }
-  };
+  const settingsSummary = `${locale === "ur" ? "اردو" : "English"} · ${
+    themeMode === "dark" ? "Dark" : themeMode === "light" ? "Daylight" : "System"
+  }`;
 
   const handleAppeal = async () => {
     setBusy(true);
@@ -88,20 +50,6 @@ export default function ProfileScreen() {
       showToast(res.message);
     } catch (e: any) {
       showToast(e?.message || "Could not send appeal.", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    setBusy(true);
-    try {
-      const res = await api.deleteAccount(deleteConfirm);
-      setDeleteOpen(false);
-      await signOut();
-      showToast(res.message);
-    } catch (e: any) {
-      showToast(e?.message || "Could not delete account.", "error");
     } finally {
       setBusy(false);
     }
@@ -162,7 +110,7 @@ export default function ProfileScreen() {
         ) : (
           <View style={{ gap: 8 }}>
             <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 22, letterSpacing: -0.4 }}>
-              {locale === "ur" ? "مددگار لاہور میں خوش آمدید" : "Welcome to Madadgaar"}
+              {locale === "ur" ? "مددگار لاہور میں خوش آمدید" : "Your Madadgaar Account"}
             </Text>
             <Text style={{ color: "rgba(255,255,255,0.84)", fontSize: 13.5, lineHeight: 19 }}>
               Sign in with your Pakistani mobile number to post requests, compare private quotes, or offer your services across Lahore.
@@ -173,9 +121,61 @@ export default function ProfileScreen() {
 
       <View style={{ padding: 15, gap: 14, marginTop: -14 }}>
         {!user ? (
-          <Card style={getShadow("md", isDark)}>
-            <Button label="Sign In / Create Account" icon="log-in-outline" size="lg" onPress={() => router.push("/(auth)/login")} />
-          </Card>
+          <>
+            <Card style={getShadow("md", isDark)}>
+              <Button
+                label="Sign In / Create Account"
+                icon="log-in-outline"
+                size="lg"
+                onPress={() => router.push("/(auth)/login")}
+              />
+            </Card>
+
+            {/* Clear Provider Entry Point for Guests */}
+            <Pressable
+              onPress={() => {
+                tapHaptic("light");
+                router.push({ pathname: "/(auth)/login", params: { mode: "signup", role: "worker" } });
+              }}
+              style={({ pressed }) => [
+                {
+                  backgroundColor: colors.surface,
+                  borderRadius: RADII.lg,
+                  padding: 16,
+                  borderWidth: 1,
+                  borderColor: colors.okBorder,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 13,
+                  transform: [{ scale: pressed ? 0.985 : 1 }],
+                },
+                getShadow("sm", isDark),
+              ]}
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 14,
+                  backgroundColor: colors.okSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="briefcase" size={21} color={colors.ok} />
+              </View>
+              <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>Offer Services in Lahore</Text>
+                  {settings.commissionRateBps === 0 && <Badge label="0% Launch" tone="ok" />}
+                </View>
+                <Text style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 17.5 }}>
+                  Verify CNIC in 1 min and start quoting on nearby local requests.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
+          </>
         ) : (
           <>
             {/* Customer Mode ⇄ Provider Mode Switcher (for Providers) */}
@@ -223,6 +223,7 @@ export default function ProfileScreen() {
                     : "Offer your services across Lahore & receive local work alerts"
                 }
                 onPress={() => router.push("/worker/profile")}
+                showBorder={Boolean(user.is_worker || user.is_admin)}
               />
               {user.is_worker && (
                 <MenuRow
@@ -232,15 +233,9 @@ export default function ProfileScreen() {
                   title="Public Provider Profile"
                   subtitle="Preview how Lahore customers see you"
                   onPress={() => router.push(`/provider/${user.id}`)}
+                  showBorder={Boolean(user.is_admin)}
                 />
               )}
-              <MenuRow
-                icon="create-outline"
-                title="Display Name"
-                rightText={user.display_name || "Set name"}
-                onPress={() => setEditNameOpen(true)}
-                showBorder={Boolean(user.is_admin)}
-              />
               {user.is_admin && (
                 <MenuRow
                   icon="shield-checkmark"
@@ -275,88 +270,15 @@ export default function ProfileScreen() {
           </Card>
         )}
 
-        {/* Appearance & Language */}
-        <Card>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Ionicons name="color-palette-outline" size={18} color={colors.primary} />
-            <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>Language & Appearance</Text>
-          </View>
-          <View style={{ gap: 6 }}>
-            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700" }}>LANGUAGE (زبان)</Text>
-            <SegmentedControl
-              value={locale}
-              onChange={(next) => {
-                void setLocale(next);
-              }}
-              options={[
-                { value: "en", label: "English" },
-                { value: "ur", label: "اردو (RTL)" },
-              ]}
-            />
-          </View>
-          <View style={{ gap: 6 }}>
-            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700" }}>THEME</Text>
-            <SegmentedControl
-              value={themeMode}
-              onChange={(next) => {
-                void setThemeMode(next);
-              }}
-              options={[
-                { value: "light", label: "Daylight" },
-                { value: "dark", label: "Obsidian Dark" },
-                { value: "system", label: "System" },
-              ]}
-            />
-          </View>
-        </Card>
-
-        {/* Notifications */}
-        {user && (
-          <Card>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Ionicons name="notifications-outline" size={18} color={colors.primary} />
-              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>Notification Alerts</Text>
-            </View>
-            <View style={{ gap: 12 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: "700" }}>Mobile Push Alerts</Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>Free instant job & quote alerts</Text>
-                </View>
-                <Switch
-                  value={prefs.push}
-                  onValueChange={(v) => togglePref("push", v)}
-                  trackColor={{ true: colors.primary, false: colors.borderStrong }}
-                />
-              </View>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: "700" }}>In-App Alerts</Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>Badges & activity feed updates</Text>
-                </View>
-                <Switch
-                  value={prefs.in_app}
-                  onValueChange={(v) => togglePref("in_app", v)}
-                  trackColor={{ true: colors.primary, false: colors.borderStrong }}
-                />
-              </View>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontSize: 14, fontWeight: "700" }}>WhatsApp Opt-In</Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>Optional WhatsApp updates</Text>
-                </View>
-                <Switch
-                  value={prefs.whatsapp}
-                  onValueChange={(v) => togglePref("whatsapp", v)}
-                  trackColor={{ true: colors.primary, false: colors.borderStrong }}
-                />
-              </View>
-            </View>
-          </Card>
-        )}
-
-        {/* Trust, Support & Session */}
+        {/* Settings, Trust & Session Hub */}
         <Card style={{ padding: 0, overflow: "hidden" }}>
+          <MenuRow
+            icon="settings-outline"
+            title="App Settings"
+            subtitle={user ? "Language, theme, notifications & profile details" : "Language & appearance"}
+            rightText={settingsSummary}
+            onPress={() => router.push("/settings")}
+          />
           <MenuRow
             icon="shield-outline"
             title="Safety, Payments, Help & Terms"
@@ -365,39 +287,15 @@ export default function ProfileScreen() {
             showBorder={Boolean(user)}
           />
           {user && (
-            <>
-              <MenuRow
-                icon="log-out-outline"
-                title="Sign Out"
-                onPress={signOut}
-              />
-              <MenuRow
-                icon="trash-outline"
-                title="Delete & Anonymize Account"
-                danger
-                showBorder={false}
-                onPress={() => setDeleteOpen(true)}
-              />
-            </>
+            <MenuRow
+              icon="log-out-outline"
+              title="Sign Out"
+              showBorder={false}
+              onPress={signOut}
+            />
           )}
         </Card>
       </View>
-
-      {/* Edit Display Name Sheet */}
-      <BottomSheetModal visible={editNameOpen} title="Update Display Name" onClose={() => setEditNameOpen(false)}>
-        <FieldInput label="Full Name" value={displayName} onChangeText={setDisplayName} maxLength={60} />
-        <Button label="Save Name" loading={busy} onPress={handleSaveName} />
-      </BottomSheetModal>
-
-      {/* Delete Account Sheet */}
-      <BottomSheetModal visible={deleteOpen} title="Delete & Anonymize Account" onClose={() => setDeleteOpen(false)}>
-        <Notice
-          tone="bad"
-          body="This permanently removes your phone number, name, photos, identity documents, and addresses. Blocked if you have an active booking."
-        />
-        <FieldInput label='Type "DELETE" to confirm' value={deleteConfirm} onChangeText={setDeleteConfirm} placeholder="DELETE" />
-        <Button label="Permanently Delete Account" variant="danger" loading={busy} onPress={handleDeleteAccount} />
-      </BottomSheetModal>
     </ScrollView>
   );
 }

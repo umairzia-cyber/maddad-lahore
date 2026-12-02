@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { formatBudget, formatDistanceLabel, formatKarachiDate, formatPkr, statusLabelText } from "@shared";
@@ -60,6 +60,25 @@ export default function ActivityScreen() {
     queryFn: api.workerBids,
     enabled: Boolean(user?.is_worker),
   });
+
+  const refetchMyJobs = myJobsQ.refetch;
+  const refetchBookings = bookingsQ.refetch;
+  const refetchWorkerJobs = workerJobsQ.refetch;
+  const refetchMyBids = myBidsQ.refetch;
+  const isSignedIn = Boolean(user);
+  const isWorkerUser = Boolean(user?.is_worker);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isSignedIn) return;
+      void refetchMyJobs();
+      void refetchBookings();
+      if (isWorkerUser) {
+        void refetchWorkerJobs();
+        void refetchMyBids();
+      }
+    }, [isSignedIn, isWorkerUser, refetchMyJobs, refetchBookings, refetchWorkerJobs, refetchMyBids]),
+  );
 
   const tabOptions = useMemo(() => {
     const opts: { value: SubTab; label: string; badge?: number }[] = [];

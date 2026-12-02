@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,23 +29,158 @@ import { detectNearestLahoreArea } from "@/utils/location";
 import { clearPostDraft, getPostDraft, savePostDraft } from "@/storage/secure";
 import { getCategoryVisual, getShadow, RADII } from "@/theme/tokens";
 
+type ListingType = "service_request" | "service_offer" | "job_opportunity";
 type UrgencyMode = "asap" | "today" | "tomorrow" | "scheduled" | "flexible";
 
-const QUICK_PROMPTS = [
-  { label: "Bridal mehndi in DHA", title: "Need bridal mehndi artist at home in DHA", desc: "Looking for an experienced female mehndi artist for bridal and 2 family members this weekend." },
-  { label: "Ladies darzi", title: "Ladies darzi for 3 unstitched lawn suits", desc: "Need clean stitching for 3 summer suits with neat finishing and pickup/drop option if available." },
-  { label: "AC service today", title: "1.5 ton inverter AC service & gas check", desc: "Cooling has dropped in bedroom split AC. Need thorough wash and gas pressure check today." },
-  { label: "Home tutor", title: "O-Level Maths & Physics home tutor needed", desc: "Need an experienced tutor 5 days a week in the evening for O-Level exam preparation." },
-];
+const CATEGORY_KEYWORDS: Record<string, string> = {
+  "home-salon-mehndi": "home beauty salon mehndi makeup facial waxing parlour ladies bridal",
+  "tailoring-darzi": "home clothes tailor darzi stitching suit shalwar kameez alterations ladies",
+  "maids-cleaning": "home maid cleaning kaam wali bai househelp safai kitchen laundry",
+  "tuition-coaching": "home tutor tuition teacher o-level a-level matric maths physics quran study",
+  "shifting-loaders": "home shifting movers packers loader shehzore truck furniture relocation",
+  "painting-renovation": "home paint painter polish wall whitewash renovation ceiling woodwork",
+  "plumbing": "home plumber pipe leak tap geyser motor tank washroom bathroom water",
+  "electrical": "home electrician bijli wiring breaker ups inverter fan switch socket",
+  "ac-fridge-appliances": "home ac fridge cooling gas dispenser washing machine microwave repair",
+  "carpentry": "home carpenter wood door lock cabinet kitchen wardrobe polish",
+  "events-catering": "home event catering dholki mehndi nikah food cook chef decoration photography",
+  "drivers-delivery": "home driver pick drop school office delivery rider courier",
+  "gardening-outdoor": "home mali gardener lawn plants grass outdoor terrace",
+  "it-phone-cctv": "home wifi internet laptop computer cctv camera phone repair setup",
+  "car-bike-care": "home car wash bike mechanic battery oil puncture detailing",
+  "errands-general": "home helper errand general handyman chores labour",
+};
+
+const LISTING_COPY: Record<
+  ListingType,
+  {
+    step2Label: string;
+    titleLabel: string;
+    titleLabelUr: string;
+    titlePlaceholder: string;
+    descLabel: string;
+    descLabelUr: string;
+    descPlaceholder: string;
+    areaLabel: string;
+    areaHint: string;
+    timingHeading: string;
+    femaleLabel: string;
+    femaleSub: string;
+    femaleTag: string;
+    pricingHeading: string;
+    photosLabel: string;
+    privacyTitle: string;
+    privacyBody: string;
+    landmarkLabel: string;
+    landmarkPlaceholder: string;
+    publishCta: string;
+    previewBadge: string;
+  }
+> = {
+  service_request: {
+    step2Label: "Timing & Price",
+    titleLabel: "Short Title",
+    titleLabelUr: "مختصر عنوان",
+    titlePlaceholder: "e.g. 1.5 ton AC service & gas check",
+    descLabel: "Work Details",
+    descLabelUr: "کام کی تفصیل",
+    descPlaceholder:
+      "Describe the issue, quantity, room, or any preferences in English, Roman Urdu, or اردو. Never add phone numbers here.",
+    areaLabel: "Service Location",
+    areaHint: "Nearby Lahore pros will be alerted first",
+    timingHeading: "When do you need this?",
+    femaleLabel: "Female provider preferred (خاتون کاریگر)",
+    femaleSub: "Ideal for home salon, mehndi, ladies darzi, maids, or tuition",
+    femaleTag: "[Female Provider Requested / خاتون کاریگر]",
+    pricingHeading: "How would you like to price it?",
+    photosLabel: "Reference Photos",
+    privacyTitle: "Privacy-First Lahore Matching",
+    privacyBody:
+      "Only your neighbourhood is shown publicly. Your exact address & phone stay locked until you accept a provider's quote.",
+    landmarkLabel: "Nearby Landmark (Optional)",
+    landmarkPlaceholder: "e.g. Near Liberty Market / Phase 5 Main Blvd",
+    publishCta: "Publish Request",
+    previewBadge: "Help Needed",
+  },
+  service_offer: {
+    step2Label: "Availability & Rate",
+    titleLabel: "Service Title",
+    titleLabelUr: "آپ کی سروس کا عنوان",
+    titlePlaceholder: "e.g. Home bridal mehndi & party makeup artist",
+    descLabel: "What's Included & Experience",
+    descLabelUr: "سروس کی تفصیل اور تجربہ",
+    descPlaceholder:
+      "Share what's included, years of experience, tools or products you bring, and package details. Never add phone numbers here.",
+    areaLabel: "Primary Service Area",
+    areaHint: "Shown to Lahore customers browsing nearby",
+    timingHeading: "Your Availability",
+    femaleLabel: "Female service provider (خاتون کاریگر)",
+    femaleSub: "Highlights you for women-only & family households across Lahore",
+    femaleTag: "[Female Service Provider / خاتون کاریگر]",
+    pricingHeading: "Your Service Rate (PKR)",
+    photosLabel: "Portfolio & Work Samples",
+    privacyTitle: "Direct Customer Discovery",
+    privacyBody:
+      "Your service appears in Lahore's directory so customers can message you directly (no provider bidding). Your phone stays private until you accept.",
+    landmarkLabel: "Base Area or Studio Landmark (Optional)",
+    landmarkPlaceholder: "e.g. Based near Gulberg III / Home visits across DHA",
+    publishCta: "Publish Service Offer",
+    previewBadge: "Service Offered",
+  },
+  job_opportunity: {
+    step2Label: "Schedule & Pay",
+    titleLabel: "Role / Gig Title",
+    titleLabelUr: "ملازمت یا گگ کا عنوان",
+    titlePlaceholder: "e.g. Part-time O-Level Math tutor or family driver",
+    descLabel: "Duties, Hours & Requirements",
+    descLabelUr: "ذمہ داریاں، اوقات اور شرائط",
+    descPlaceholder:
+      "Mention shift hours, days per week, core duties, and required experience. Never add phone numbers here.",
+    areaLabel: "Work Location",
+    areaHint: "Shown to local Lahore applicants nearby",
+    timingHeading: "Start & Schedule",
+    femaleLabel: "Female applicant preferred (خاتون)",
+    femaleSub: "Highlights preference for female tutor, maid, or staff",
+    femaleTag: "[Female Applicant Preferred / خاتون]",
+    pricingHeading: "Pay / Compensation",
+    photosLabel: "Workplace or Event Photos",
+    privacyTitle: "Private Applicant Screening",
+    privacyBody:
+      "Local applicants send private pitches with their expected pay. Your exact address & phone unlock only when you hire.",
+    landmarkLabel: "Workplace Landmark (Optional)",
+    landmarkPlaceholder: "e.g. Near Model Town Link Road / Phase 6",
+    publishCta: "Publish Local Gig",
+    previewBadge: "Local Gig",
+  },
+};
 
 export default function PostRequestScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ category?: string }>();
-  const { colors, isDark, locale, user, categories, areas, features, showToast, userLocation, detectMyLocation } = useApp();
+  const params = useLocalSearchParams<{ category?: string; type?: string }>();
+  const {
+    colors,
+    isDark,
+    locale,
+    user,
+    appMode,
+    categories,
+    areas,
+    features,
+    showToast,
+    userLocation,
+    detectMyLocation,
+  } = useApp();
+
+  const initialType: ListingType =
+    params.type === "service_offer" || params.type === "job_opportunity" || params.type === "service_request"
+      ? params.type
+      : user?.is_worker && appMode === "provider"
+      ? "service_offer"
+      : "service_request";
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [listingType, setListingType] = useState<"service_request" | "service_offer" | "job_opportunity">("service_request");
+  const [listingType, setListingType] = useState<ListingType>(initialType);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState<number>(categories[0]?.id ?? 9);
@@ -61,17 +196,20 @@ export default function PostRequestScreen() {
       : null,
   );
   const [catSheetOpen, setCatSheetOpen] = useState(false);
+  const [catQuery, setCatQuery] = useState("");
   const [areaSheetOpen, setAreaSheetOpen] = useState(false);
   const [areaQuery, setAreaQuery] = useState("");
 
-  const [urgency, setUrgency] = useState<UrgencyMode>("asap");
+  const [urgency, setUrgency] = useState<UrgencyMode>(initialType === "service_offer" ? "flexible" : "asap");
   const [userPickedUrgency, setUserPickedUrgency] = useState(false);
   const [scheduledDate, setScheduledDate] = useState<Date>(() => new Date(Date.now() + 24 * 3600 * 1000));
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [femaleOnly, setFemaleOnly] = useState(false);
 
-  const [pricingChoice, setPricingChoice] = useState<"quotes" | "offer">("quotes");
+  const [pricingChoice, setPricingChoice] = useState<"quotes" | "offer">(
+    initialType === "service_offer" ? "offer" : "quotes",
+  );
   const [offerNegotiable, setOfferNegotiable] = useState(true);
   const [price, setPrice] = useState("");
   const [budgetMin, setBudgetMin] = useState("");
@@ -81,6 +219,72 @@ export default function PostRequestScreen() {
   const [landmark, setLandmark] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const copy = LISTING_COPY[listingType];
+  const isOffer = listingType === "service_offer";
+  const isGig = listingType === "job_opportunity";
+
+  type TabDraft = {
+    title: string;
+    description: string;
+    price: string;
+    budgetMin: string;
+    budgetMax: string;
+    landmark: string;
+    pricingChoice: "quotes" | "offer";
+    offerNegotiable: boolean;
+    urgency: UrgencyMode;
+    femaleOnly: boolean;
+  };
+  const tabDraftsRef = useRef<Partial<Record<ListingType, TabDraft>>>({});
+
+  const handleSelectListingType = (next: ListingType) => {
+    if (next === listingType) return;
+    // Save current tab's draft before switching so accidental taps never lose work
+    tabDraftsRef.current[listingType] = {
+      title,
+      description,
+      price,
+      budgetMin,
+      budgetMax,
+      landmark,
+      pricingChoice,
+      offerNegotiable,
+      urgency,
+      femaleOnly,
+    };
+
+    const restored = tabDraftsRef.current[next];
+    setListingType(next);
+    setError(null);
+    setShowDatePicker(false);
+    setShowTimePicker(false);
+
+    if (restored) {
+      setTitle(restored.title);
+      setDescription(restored.description);
+      setPrice(restored.price);
+      setBudgetMin(restored.budgetMin);
+      setBudgetMax(restored.budgetMax);
+      setLandmark(restored.landmark);
+      setPricingChoice(next === "service_offer" ? "offer" : restored.pricingChoice);
+      setOfferNegotiable(restored.offerNegotiable);
+      setUrgency(restored.urgency);
+      setFemaleOnly(restored.femaleOnly);
+    } else {
+      setTitle("");
+      setDescription("");
+      setPrice("");
+      setBudgetMin("");
+      setBudgetMax("");
+      setLandmark("");
+      setPricingChoice(next === "service_offer" ? "offer" : "quotes");
+      setOfferNegotiable(true);
+      setUrgency(next === "service_offer" ? "flexible" : "asap");
+      setFemaleOnly(false);
+      setAutoDetected(null);
+    }
+  };
 
   useEffect(() => {
     void getPostDraft<any>().then((d) => {
@@ -94,7 +298,7 @@ export default function PostRequestScreen() {
       if (d.areaId) setAreaId(Number(d.areaId));
       if (d.listingType) setListingType(d.listingType);
       if (d.urgency) setUrgency(d.urgency);
-      if (d.pricingChoice) setPricingChoice(d.pricingChoice);
+      if (d.pricingChoice) setPricingChoice(d.listingType === "service_offer" ? "offer" : d.pricingChoice);
       if (d.price) setPrice(d.price);
       if (d.landmark) setLandmark(d.landmark);
     });
@@ -111,6 +315,13 @@ export default function PostRequestScreen() {
   }, [params.category, categories]);
 
   useEffect(() => {
+    if (params.type === "service_request" || params.type === "service_offer" || params.type === "job_opportunity") {
+      handleSelectListingType(params.type);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.type]);
+
+  useEffect(() => {
     if (!title && !description) return;
     void savePostDraft({ title, description, categoryId, areaId, listingType, urgency, pricingChoice, price, landmark });
   }, [title, description, categoryId, areaId, listingType, urgency, pricingChoice, price, landmark]);
@@ -125,12 +336,14 @@ export default function PostRequestScreen() {
           setCategoryId(res.categoryId);
         }
         if (res.femaleProviderSuggested) setFemaleOnly(true);
-        if (res.suggestedUrgency && !userPickedUrgency) setUrgency(res.suggestedUrgency);
+        if (res.suggestedUrgency && !userPickedUrgency && listingType === "service_request") {
+          setUrgency(res.suggestedUrgency);
+        }
       }
     } else {
       setAutoDetected(null);
     }
-  }, [title, description, userPickedCat, userPickedUrgency, categories]);
+  }, [title, description, userPickedCat, userPickedUrgency, categories, listingType]);
 
   // Sync auto-detected location from AppContext when user hasn't manually overridden area
   useEffect(() => {
@@ -185,7 +398,7 @@ export default function PostRequestScreen() {
       return false;
     }
     if (looksLikePhone(description)) {
-      setError("Do not include phone numbers in the description — contact unlocks only when you hire.");
+      setError("Do not include phone numbers in the description — contact unlocks safely after connecting.");
       return false;
     }
     return true;
@@ -193,12 +406,20 @@ export default function PostRequestScreen() {
 
   const validateStep2 = () => {
     setError(null);
-    if (pricingChoice === "offer") {
+    const effectiveChoice = isOffer ? "offer" : pricingChoice;
+    if (effectiveChoice === "offer") {
       const n = Number(price);
       if (!n || n < 100) {
-        setError("Enter a valid PKR amount (minimum Rs 100).");
+        setError(
+          isOffer
+            ? "Enter your service rate or starting price (minimum Rs 100)."
+            : "Enter a valid PKR amount (minimum Rs 100).",
+        );
         return false;
       }
+    } else if (budgetMin && budgetMax && Number(budgetMin) > Number(budgetMax)) {
+      setError("Minimum amount cannot exceed maximum amount.");
+      return false;
     }
     return true;
   };
@@ -207,17 +428,16 @@ export default function PostRequestScreen() {
     setError(null);
     if (!user) {
       showToast("Sign in with your mobile number to publish — your draft is saved!", "info");
-      router.push("/(auth)/login");
+      router.push(isOffer ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker" } } : "/(auth)/login");
       return;
     }
     setSubmitting(true);
     try {
       const fd = new FormData();
       fd.set("title", title.trim());
-      const finalDesc =
-        femaleOnly && !description.includes("Female Provider")
-          ? `[Female Provider Requested / خاتون کاریگر] ${description.trim()}`
-          : description.trim();
+      const trimmedDesc = description.trim();
+      const hasFemaleMarker = trimmedDesc.includes("خاتون") || trimmedDesc.includes("Female ");
+      const finalDesc = femaleOnly && !hasFemaleMarker ? `${copy.femaleTag} ${trimmedDesc}` : trimmedDesc;
       fd.set("description", finalDesc);
       fd.set("categoryId", String(categoryId));
       fd.set("areaId", String(areaId));
@@ -231,15 +451,18 @@ export default function PostRequestScreen() {
 
       const isAsap = urgency === "asap" || urgency === "flexible";
       fd.set("asap", isAsap ? "true" : "false");
-      if (urgency === "today") {
-        fd.set("preferredAt", new Date(Date.now() + 4 * 3600 * 1000).toISOString());
-      } else if (urgency === "tomorrow") {
-        fd.set("preferredAt", new Date(Date.now() + 24 * 3600 * 1000).toISOString());
-      } else if (urgency === "scheduled") {
-        fd.set("preferredAt", scheduledDate.toISOString());
+      if (!isOffer) {
+        if (urgency === "today") {
+          fd.set("preferredAt", new Date(Date.now() + 4 * 3600 * 1000).toISOString());
+        } else if (urgency === "tomorrow") {
+          fd.set("preferredAt", new Date(Date.now() + 24 * 3600 * 1000).toISOString());
+        } else if (urgency === "scheduled") {
+          fd.set("preferredAt", scheduledDate.toISOString());
+        }
       }
 
-      if (pricingChoice === "offer") {
+      const effectiveChoice = isOffer ? "offer" : pricingChoice;
+      if (effectiveChoice === "offer") {
         fd.set("pricingModel", offerNegotiable ? "negotiable" : "fixed");
         fd.set("price", price);
         fd.set("budgetMin", price);
@@ -254,15 +477,19 @@ export default function PostRequestScreen() {
 
       const res = await api.createJob(fd);
       await clearPostDraft();
+      delete tabDraftsRef.current[listingType];
       setStep(1);
       setTitle("");
       setDescription("");
+      setPrice("");
+      setBudgetMin("");
+      setBudgetMax("");
       setPhotos([]);
       setLandmark("");
       showToast("Published live to Lahore!");
       router.push(`/job/${res.jobId}`);
     } catch (e: any) {
-      setError(e?.message || "Failed to publish request.");
+      setError(e?.message || "Failed to publish listing.");
     } finally {
       setSubmitting(false);
     }
@@ -271,10 +498,57 @@ export default function PostRequestScreen() {
   const selectedCat = categories.find((c) => c.id === categoryId) || categories[0];
   const catVisual = getCategoryVisual(selectedCat?.slug || "");
   const selectedArea = areas.find((a) => a.id === areaId) || areas[0];
+
+  const filteredCategories = useMemo(() => {
+    const q = catQuery.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) => {
+      const kw = CATEGORY_KEYWORDS[c.slug] || "";
+      return (
+        c.name.toLowerCase().includes(q) ||
+        (c.name_ur && c.name_ur.toLowerCase().includes(q)) ||
+        c.slug.toLowerCase().includes(q) ||
+        kw.includes(q)
+      );
+    });
+  }, [categories, catQuery]);
+
   const filteredAreas = useMemo(() => {
     const q = areaQuery.trim().toLowerCase();
     return q ? areas.filter((a) => a.name.toLowerCase().includes(q)) : areas;
   }, [areas, areaQuery]);
+
+  const showFemaleToggle =
+    isOffer ||
+    isGig ||
+    [7, 9, 10, 11].includes(categoryId) ||
+    Boolean(autoDetected?.femaleProviderSuggested) ||
+    femaleOnly;
+
+  const scheduleCards = useMemo(() => {
+    if (isOffer) {
+      return [
+        { id: "asap" as const, label: "Available Today", sub: "Ready for bookings", icon: "flash" as const },
+        { id: "today" as const, label: "Weekdays", sub: "Regular hours", icon: "sunny" as const },
+        { id: "tomorrow" as const, label: "Weekends", sub: "Sat–Sun & events", icon: "calendar-outline" as const },
+        { id: "flexible" as const, label: "Flexible", sub: "By appointment", icon: "leaf-outline" as const },
+      ];
+    }
+    if (isGig) {
+      return [
+        { id: "asap" as const, label: "Start Immediately", sub: "Urgent hiring", icon: "flash" as const },
+        { id: "today" as const, label: "Part-Time / Shift", sub: "Few hours daily", icon: "sunny" as const },
+        { id: "flexible" as const, label: "Monthly / Ongoing", sub: "Regular role", icon: "repeat" as const },
+        { id: "scheduled" as const, label: "Event Date", sub: "Specific day/time", icon: "time-outline" as const },
+      ];
+    }
+    return [
+      { id: "asap" as const, label: "Urgent / ASAP", sub: "Fastest quotes", icon: "flash" as const },
+      { id: "today" as const, label: "Later Today", sub: "Within hours", icon: "sunny" as const },
+      { id: "tomorrow" as const, label: "Tomorrow", sub: "Next day visit", icon: "calendar-outline" as const },
+      { id: "scheduled" as const, label: "Pick Date", sub: "Exact appointment", icon: "time-outline" as const },
+    ];
+  }, [isOffer, isGig]);
 
   const handlePrimaryNext = () => {
     if (step === 1) {
@@ -306,7 +580,7 @@ export default function PostRequestScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             {[
               { n: 1 as const, label: "Details" },
-              { n: 2 as const, label: "Timing & Price" },
+              { n: 2 as const, label: copy.step2Label },
               { n: 3 as const, label: "Publish" },
             ].map((s) => {
               const active = step === s.n;
@@ -344,11 +618,18 @@ export default function PostRequestScreen() {
               );
             })}
           </View>
-          <Badge label="Step 1–3" tone="violet" />
+          <Badge label={`Step ${step}/3`} tone={isOffer ? "ok" : isGig ? "info" : "violet"} />
         </View>
 
         <View style={{ height: 4, backgroundColor: colors.bgSubtle, borderRadius: 99, overflow: "hidden" }}>
-          <View style={{ width: `${(step / 3) * 100}%`, height: "100%", backgroundColor: colors.primary, borderRadius: 99 }} />
+          <View
+            style={{
+              width: `${(step / 3) * 100}%`,
+              height: "100%",
+              backgroundColor: isOffer ? colors.ok : colors.primary,
+              borderRadius: 99,
+            }}
+          />
         </View>
       </View>
 
@@ -362,7 +643,7 @@ export default function PostRequestScreen() {
           <>
             <SegmentedControl
               value={listingType}
-              onChange={setListingType}
+              onChange={handleSelectListingType}
               options={[
                 { value: "service_request", label: "Need Help" },
                 { value: "service_offer", label: "Offer Service" },
@@ -370,48 +651,39 @@ export default function PostRequestScreen() {
               ]}
             />
 
+            {isOffer && (
+              <Notice
+                tone="ok"
+                body="Customers across Lahore discover your service directly in Explore and message you — no provider bidding."
+              />
+            )}
+            {isGig && (
+              <Notice
+                tone="violet"
+                body="Great for hiring monthly, part-time, or event help — tutors, maids, drivers, cooks, or shop helpers."
+              />
+            )}
+
             <Card>
               <FieldInput
-                label={locale === "ur" ? "آپ کو کس چیز میں مدد چاہیے؟" : "What do you need help with?"}
+                label={locale === "ur" ? copy.titleLabelUr : copy.titleLabel}
                 value={title}
                 onChangeText={setTitle}
-                placeholder="e.g. Bridal mehndi artist in DHA or AC service"
+                placeholder={copy.titlePlaceholder}
                 maxLength={120}
               />
 
-              {/* One-tap quick Lahore prompt starters */}
-              {!title && (
-                <View style={{ gap: 6 }}>
-                  <Text style={{ color: colors.textMuted, fontSize: 11.5, fontWeight: "700" }}>
-                    QUICK IDEAS — TAP TO PREFILL
-                  </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
-                    {QUICK_PROMPTS.map((p) => (
-                      <Chip
-                        key={p.label}
-                        label={p.label}
-                        icon="sparkles-outline"
-                        onPress={() => {
-                          setTitle(p.title);
-                          setDescription(p.desc);
-                        }}
-                      />
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-
               <FieldInput
-                label={locale === "ur" ? "تفصیل لکھیں" : "Describe the work"}
+                label={locale === "ur" ? copy.descLabelUr : copy.descLabel}
                 value={description}
                 onChangeText={setDescription}
                 multiline
-                placeholder="Write in English, Roman Urdu, or اردو — include quantity, room, timing, or any preferences. Never add phone numbers here."
+                placeholder={copy.descPlaceholder}
                 maxLength={2000}
               />
             </Card>
 
-            {/* Sleek Smart-Matched Category Picker Card */}
+            {/* Smart-Matched & Searchable Category Picker Card */}
             <Card>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 }}>Category</Text>
@@ -423,6 +695,7 @@ export default function PostRequestScreen() {
               <Pressable
                 onPress={() => {
                   tapHaptic("light");
+                  setCatQuery("");
                   setCatSheetOpen(true);
                 }}
                 style={{
@@ -453,17 +726,17 @@ export default function PostRequestScreen() {
                     {selectedCat?.name || "Select Category"}
                   </Text>
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                    Tap to switch from all {categories.length || 16} categories
+                    Tap to search or choose from {categories.length || 16} categories
                   </Text>
                 </View>
                 <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13 }}>Change</Text>
               </Pressable>
             </Card>
 
-            {/* Sleek Lahore Location Selector Card */}
+            {/* Lahore Location Selector Card */}
             <Card>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 }}>Lahore Neighbourhood</Text>
+                <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 }}>{copy.areaLabel}</Text>
                 <Button label="Use GPS" icon="locate" variant="soft" size="sm" onPress={handleUseGps} />
               </View>
 
@@ -499,9 +772,7 @@ export default function PostRequestScreen() {
                   <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14.5 }}>
                     {selectedArea?.name || "Select Area"}, Lahore
                   </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                    Nearby providers in Lahore will be notified first
-                  </Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>{copy.areaHint}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.primary} />
               </Pressable>
@@ -513,92 +784,57 @@ export default function PostRequestScreen() {
 
         {step === 2 && (
           <>
-            {/* 2x2 Visual Schedule Cards */}
+            {/* Tailored 2x2 Schedule / Availability Cards */}
             <Card>
-              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>When do you need this?</Text>
+              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>{copy.timingHeading}</Text>
               <View style={{ gap: 9 }}>
-                <View style={{ flexDirection: "row", gap: 9 }}>
-                  {(
-                    [
-                      { id: "asap", label: "Urgent / ASAP", sub: "Fastest quotes", icon: "flash" },
-                      { id: "today", label: "Later Today", sub: "Within hours", icon: "sunny" },
-                    ] as const
-                  ).map((u) => {
-                    const active = urgency === u.id;
-                    return (
-                      <Pressable
-                        key={u.id}
-                        onPress={() => {
-                          tapHaptic("selection");
-                          setUrgency(u.id);
-                          setUserPickedUrgency(true);
-                        }}
-                        style={{
-                          flex: 1,
-                          padding: 13,
-                          borderRadius: RADII.sm + 2,
-                          backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
-                          borderWidth: 1.5,
-                          borderColor: active ? colors.primary : colors.border,
-                          gap: 4,
-                        }}
-                      >
-                        <Ionicons name={u.icon} size={20} color={active ? colors.primary : colors.textMuted} />
-                        <Text style={{ color: active ? colors.primary : colors.text, fontWeight: "800", fontSize: 14 }}>
-                          {u.label}
-                        </Text>
-                        <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>{u.sub}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={{ flexDirection: "row", gap: 9 }}>
-                  {(
-                    [
-                      { id: "tomorrow", label: "Tomorrow", sub: "Next day visit", icon: "calendar-outline" },
-                      { id: "scheduled", label: "Pick Date", sub: "Exact appointment", icon: "time-outline" },
-                    ] as const
-                  ).map((u) => {
-                    const active = urgency === u.id;
-                    return (
-                      <Pressable
-                        key={u.id}
-                        onPress={() => {
-                          tapHaptic("selection");
-                          setUrgency(u.id);
-                          setUserPickedUrgency(true);
-                        }}
-                        style={{
-                          flex: 1,
-                          padding: 13,
-                          borderRadius: RADII.sm + 2,
-                          backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
-                          borderWidth: 1.5,
-                          borderColor: active ? colors.primary : colors.border,
-                          gap: 4,
-                        }}
-                      >
-                        <Ionicons name={u.icon} size={20} color={active ? colors.primary : colors.textMuted} />
-                        <Text style={{ color: active ? colors.primary : colors.text, fontWeight: "800", fontSize: 14 }}>
-                          {u.label}
-                        </Text>
-                        <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>{u.sub}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Chip
-                  label="Flexible — Any day this week"
-                  icon="leaf-outline"
-                  active={urgency === "flexible"}
-                  onPress={() => {
-                    setUrgency("flexible");
-                    setUserPickedUrgency(true);
-                  }}
-                />
+                {[scheduleCards.slice(0, 2), scheduleCards.slice(2, 4)].map((row, rowIdx) => (
+                  <View key={rowIdx} style={{ flexDirection: "row", gap: 9 }}>
+                    {row.map((u) => {
+                      const active = urgency === u.id;
+                      return (
+                        <Pressable
+                          key={u.id}
+                          onPress={() => {
+                            tapHaptic("selection");
+                            setUrgency(u.id);
+                            setUserPickedUrgency(true);
+                          }}
+                          style={{
+                            flex: 1,
+                            padding: 13,
+                            borderRadius: RADII.sm + 2,
+                            backgroundColor: active ? colors.primarySoft : colors.surfaceSubtle,
+                            borderWidth: 1.5,
+                            borderColor: active ? colors.primary : colors.border,
+                            gap: 4,
+                          }}
+                        >
+                          <Ionicons name={u.icon} size={20} color={active ? colors.primary : colors.textMuted} />
+                          <Text style={{ color: active ? colors.primary : colors.text, fontWeight: "800", fontSize: 14 }}>
+                            {u.label}
+                          </Text>
+                          <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>{u.sub}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+
+                {!isOffer && !isGig && (
+                  <Chip
+                    label="Flexible — Any day this week"
+                    icon="leaf-outline"
+                    active={urgency === "flexible"}
+                    onPress={() => {
+                      setUrgency("flexible");
+                      setUserPickedUrgency(true);
+                    }}
+                  />
+                )}
               </View>
 
-              {urgency === "scheduled" && (
+              {!isOffer && urgency === "scheduled" && (
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
                   <Button
                     label={`Date: ${scheduledDate.toLocaleDateString()}`}
@@ -625,7 +861,7 @@ export default function PostRequestScreen() {
                 </View>
               )}
 
-              {showDatePicker && (
+              {!isOffer && showDatePicker && (
                 <View
                   style={
                     Platform.OS === "ios"
@@ -662,7 +898,7 @@ export default function PostRequestScreen() {
                   )}
                 </View>
               )}
-              {showTimePicker && (
+              {!isOffer && showTimePicker && (
                 <View
                   style={
                     Platform.OS === "ios"
@@ -699,126 +935,172 @@ export default function PostRequestScreen() {
                 </View>
               )}
 
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingTop: 10,
-                  borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                  gap: 10,
-                }}
-              >
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>
-                    Female provider preferred (خاتون کاریگر)
-                  </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                    Helpful for home salon, mehndi, ladies darzi, or maids
-                  </Text>
+              {showFemaleToggle && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingTop: 10,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>{copy.femaleLabel}</Text>
+                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>{copy.femaleSub}</Text>
+                  </View>
+                  <Switch
+                    value={femaleOnly}
+                    onValueChange={setFemaleOnly}
+                    trackColor={{ true: colors.primary, false: colors.borderStrong }}
+                  />
                 </View>
-                <Switch
-                  value={femaleOnly}
-                  onValueChange={setFemaleOnly}
-                  trackColor={{ true: colors.primary, false: colors.borderStrong }}
-                />
-              </View>
+              )}
             </Card>
 
-            {/* 2 Visual Pricing Mode Cards */}
+            {/* Tailored Pricing / Rate / Compensation Card */}
             <Card>
-              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>How would you like to price it?</Text>
-              <View style={{ flexDirection: "row", gap: 9 }}>
-                <Pressable
-                  onPress={() => {
-                    tapHaptic("selection");
-                    setPricingChoice("quotes");
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: 13,
-                    borderRadius: RADII.sm + 2,
-                    backgroundColor: pricingChoice === "quotes" ? colors.primarySoft : colors.surfaceSubtle,
-                    borderWidth: 1.5,
-                    borderColor: pricingChoice === "quotes" ? colors.primary : colors.border,
-                    gap: 4,
-                  }}
-                >
-                  <Ionicons name="pricetags" size={20} color={pricingChoice === "quotes" ? colors.primary : colors.textMuted} />
-                  <Text style={{ color: pricingChoice === "quotes" ? colors.primary : colors.text, fontWeight: "800", fontSize: 14 }}>
-                    Compare Quotes
-                  </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>Providers send bids</Text>
-                </Pressable>
+              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15 }}>{copy.pricingHeading}</Text>
 
-                <Pressable
-                  onPress={() => {
-                    tapHaptic("selection");
-                    setPricingChoice("offer");
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: 13,
-                    borderRadius: RADII.sm + 2,
-                    backgroundColor: pricingChoice === "offer" ? colors.primarySoft : colors.surfaceSubtle,
-                    borderWidth: 1.5,
-                    borderColor: pricingChoice === "offer" ? colors.primary : colors.border,
-                    gap: 4,
-                  }}
-                >
-                  <Ionicons name="cash" size={20} color={pricingChoice === "offer" ? colors.primary : colors.textMuted} />
-                  <Text style={{ color: pricingChoice === "offer" ? colors.primary : colors.text, fontWeight: "800", fontSize: 14 }}>
-                    Name My Price
-                  </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>Set a PKR offer</Text>
-                </Pressable>
-              </View>
-
-              {pricingChoice === "offer" ? (
+              {isOffer ? (
                 <View style={{ gap: 10 }}>
                   <FieldInput
-                    label="Your Offered Price (PKR)"
+                    label={offerNegotiable ? "Starting Price (PKR)" : "Fixed Service Rate (PKR)"}
                     prefix="Rs"
                     value={price}
                     onChangeText={(t) => setPrice(t.replace(/\D/g, ""))}
                     keyboardType="number-pad"
                     placeholder="2500"
                   />
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <Text style={{ color: colors.textSecondary, fontSize: 13.5, fontWeight: "600" }}>
-                      Open to counter-offers (Negotiable)
-                    </Text>
-                    <Switch
-                      value={offerNegotiable}
-                      onValueChange={setOfferNegotiable}
-                      trackColor={{ true: colors.primary, false: colors.borderStrong }}
-                    />
-                  </View>
+                  <SegmentedControl
+                    value={offerNegotiable ? "negotiable" : "fixed"}
+                    onChange={(v) => setOfferNegotiable(v === "negotiable")}
+                    options={[
+                      { value: "negotiable", label: "Starting From / Negotiable" },
+                      { value: "fixed", label: "Fixed Rate" },
+                    ]}
+                  />
                 </View>
               ) : (
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <FieldInput
-                      label="Min Budget (Optional)"
-                      prefix="Rs"
-                      value={budgetMin}
-                      onChangeText={(t) => setBudgetMin(t.replace(/\D/g, ""))}
-                      keyboardType="number-pad"
-                      placeholder="1500"
-                    />
+                <>
+                  <View style={{ flexDirection: "row", gap: 9 }}>
+                    <Pressable
+                      onPress={() => {
+                        tapHaptic("selection");
+                        setPricingChoice("quotes");
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: 13,
+                        borderRadius: RADII.sm + 2,
+                        backgroundColor: pricingChoice === "quotes" ? colors.primarySoft : colors.surfaceSubtle,
+                        borderWidth: 1.5,
+                        borderColor: pricingChoice === "quotes" ? colors.primary : colors.border,
+                        gap: 4,
+                      }}
+                    >
+                      <Ionicons
+                        name="pricetags"
+                        size={20}
+                        color={pricingChoice === "quotes" ? colors.primary : colors.textMuted}
+                      />
+                      <Text
+                        style={{
+                          color: pricingChoice === "quotes" ? colors.primary : colors.text,
+                          fontWeight: "800",
+                          fontSize: 14,
+                        }}
+                      >
+                        {isGig ? "Ask Expected Pay" : "Compare Quotes"}
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>
+                        {isGig ? "Applicants share rates" : "Providers send bids"}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => {
+                        tapHaptic("selection");
+                        setPricingChoice("offer");
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: 13,
+                        borderRadius: RADII.sm + 2,
+                        backgroundColor: pricingChoice === "offer" ? colors.primarySoft : colors.surfaceSubtle,
+                        borderWidth: 1.5,
+                        borderColor: pricingChoice === "offer" ? colors.primary : colors.border,
+                        gap: 4,
+                      }}
+                    >
+                      <Ionicons
+                        name="cash"
+                        size={20}
+                        color={pricingChoice === "offer" ? colors.primary : colors.textMuted}
+                      />
+                      <Text
+                        style={{
+                          color: pricingChoice === "offer" ? colors.primary : colors.text,
+                          fontWeight: "800",
+                          fontSize: 14,
+                        }}
+                      >
+                        {isGig ? "Set Pay / Salary" : "Name My Price"}
+                      </Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>
+                        {isGig ? "State offered PKR" : "Set a PKR offer"}
+                      </Text>
+                    </Pressable>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <FieldInput
-                      label="Max Budget (Optional)"
-                      prefix="Rs"
-                      value={budgetMax}
-                      onChangeText={(t) => setBudgetMax(t.replace(/\D/g, ""))}
-                      keyboardType="number-pad"
-                      placeholder="4000"
-                    />
-                  </View>
-                </View>
+
+                  {pricingChoice === "offer" ? (
+                    <View style={{ gap: 10 }}>
+                      <FieldInput
+                        label={isGig ? "Offered Pay / Salary (PKR)" : "Your Offered Price (PKR)"}
+                        prefix="Rs"
+                        value={price}
+                        onChangeText={(t) => setPrice(t.replace(/\D/g, ""))}
+                        keyboardType="number-pad"
+                        placeholder={isGig ? "25000" : "2500"}
+                      />
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                        <Text style={{ color: colors.textSecondary, fontSize: 13.5, fontWeight: "600" }}>
+                          Open to counter-offers (Negotiable)
+                        </Text>
+                        <Switch
+                          value={offerNegotiable}
+                          onValueChange={setOfferNegotiable}
+                          trackColor={{ true: colors.primary, false: colors.borderStrong }}
+                        />
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <FieldInput
+                          label={isGig ? "Min Pay (Optional)" : "Min Budget (Optional)"}
+                          prefix="Rs"
+                          value={budgetMin}
+                          onChangeText={(t) => setBudgetMin(t.replace(/\D/g, ""))}
+                          keyboardType="number-pad"
+                          placeholder={isGig ? "15000" : "1500"}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <FieldInput
+                          label={isGig ? "Max Pay (Optional)" : "Max Budget (Optional)"}
+                          prefix="Rs"
+                          value={budgetMax}
+                          onChangeText={(t) => setBudgetMax(t.replace(/\D/g, ""))}
+                          keyboardType="number-pad"
+                          placeholder={isGig ? "30000" : "4000"}
+                        />
+                      </View>
+                    </View>
+                  )}
+                </>
               )}
             </Card>
 
@@ -827,7 +1109,7 @@ export default function PostRequestScreen() {
               <Card>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                   <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14.5 }}>
-                    Reference Photos ({photos.length}/3)
+                    {copy.photosLabel} ({photos.length}/3)
                   </Text>
                   <Badge label="EXIF Stripped" tone="ok" icon="shield-checkmark" />
                 </View>
@@ -899,19 +1181,15 @@ export default function PostRequestScreen() {
 
         {step === 3 && (
           <>
-            <Notice
-              tone="ok"
-              title="Privacy-First Lahore Matching"
-              body="Only your neighbourhood (e.g. Gulberg) is shown publicly. Your exact address & phone stay locked until you accept a provider's quote."
-            />
+            <Notice tone="ok" title={copy.privacyTitle} body={copy.privacyBody} />
 
             <Card>
               <FieldInput
-                label="Nearby Landmark (Optional)"
+                label={copy.landmarkLabel}
                 leadingIcon="navigate-outline"
                 value={landmark}
                 onChangeText={setLandmark}
-                placeholder="e.g. Near Liberty Market / Phase 5 Main Blvd"
+                placeholder={copy.landmarkPlaceholder}
                 maxLength={120}
               />
             </Card>
@@ -932,7 +1210,9 @@ export default function PostRequestScreen() {
                   <Ionicons name={catVisual.icon as keyof typeof Ionicons.glyphMap} size={17} color={catVisual.color} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 12 }}>LIVE PREVIEW</Text>
+                  <Text style={{ color: isOffer ? colors.ok : colors.primary, fontWeight: "800", fontSize: 12 }}>
+                    LIVE PREVIEW · {copy.previewBadge.toUpperCase()}
+                  </Text>
                   <Text style={{ color: colors.text, fontWeight: "800", fontSize: 15.5 }}>{title}</Text>
                 </View>
               </View>
@@ -941,10 +1221,18 @@ export default function PostRequestScreen() {
                 <Badge label={selectedCat?.name || "Service"} tone="violet" />
                 <Badge label={`${selectedArea?.name || "Lahore"}, Lahore`} icon="location" />
                 <Badge
-                  label={pricingChoice === "offer" && price ? formatPkr(Number(price)) : "Comparing Quotes"}
+                  label={
+                    (isOffer || pricingChoice === "offer") && price
+                      ? `${formatPkr(Number(price))}${offerNegotiable ? " · Neg" : ""}`
+                      : isGig
+                      ? "Open to Expected Pay"
+                      : "Comparing Quotes"
+                  }
                   tone="ok"
                 />
-                {femaleOnly ? <Badge label="Female Preferred" tone="violet" /> : null}
+                {femaleOnly ? (
+                  <Badge label={isOffer ? "Female Provider" : "Female Preferred"} tone="violet" />
+                ) : null}
               </View>
             </Card>
           </>
@@ -978,11 +1266,11 @@ export default function PostRequestScreen() {
         <Button
           label={
             step === 1
-              ? "Continue to Timing →"
+              ? `Continue to ${copy.step2Label} →`
               : step === 2
               ? "Review & Publish →"
               : user
-              ? "Publish Request"
+              ? copy.publishCta
               : "Sign In & Publish"
           }
           loading={submitting}
@@ -991,52 +1279,85 @@ export default function PostRequestScreen() {
         />
       </View>
 
-      {/* Category Picker Sheet */}
+      {/* Searchable Category Picker Sheet */}
       <BottomSheetModal visible={catSheetOpen} title="Choose a Category" onClose={() => setCatSheetOpen(false)}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: colors.surfaceSubtle,
+            borderColor: colors.border,
+            borderWidth: 1,
+            borderRadius: RADII.sm,
+            paddingHorizontal: 12,
+            height: 44,
+            gap: 8,
+          }}
+        >
+          <Ionicons name="search" size={16} color={colors.textMuted} />
+          <TextInput
+            value={catQuery}
+            onChangeText={setCatQuery}
+            placeholder="Search e.g. home, tutor, paint, AC, darzi..."
+            placeholderTextColor={colors.placeholder}
+            style={{ flex: 1, color: colors.text, fontSize: 14 }}
+          />
+          {catQuery.length > 0 && (
+            <Pressable onPress={() => setCatQuery("")} hitSlop={8}>
+              <Ionicons name="close-circle" size={17} color={colors.textMuted} />
+            </Pressable>
+          )}
+        </View>
         <View style={{ gap: 8 }}>
-          {categories.map((c) => {
-            const v = getCategoryVisual(c.slug);
-            const active = categoryId === c.id;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => {
-                  tapHaptic("selection");
-                  setCategoryId(c.id);
-                  setUserPickedCat(true);
-                  setCatSheetOpen(false);
-                }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: 11,
-                  borderRadius: RADII.sm,
-                  backgroundColor: active ? colors.primarySoft : colors.surface,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.border,
-                }}
-              >
-                <View
+          {filteredCategories.length === 0 ? (
+            <Text style={{ color: colors.textMuted, fontSize: 13.5, textAlign: "center", paddingVertical: 16 }}>
+              No matching category — try "home", "repair", "salon", or "tutor".
+            </Text>
+          ) : (
+            filteredCategories.map((c) => {
+              const v = getCategoryVisual(c.slug);
+              const active = categoryId === c.id;
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => {
+                    tapHaptic("selection");
+                    setCategoryId(c.id);
+                    setUserPickedCat(true);
+                    setCatSheetOpen(false);
+                  }}
                   style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 11,
-                    backgroundColor: isDark ? v.bgDark : v.bgLight,
+                    flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: "center",
+                    gap: 12,
+                    padding: 11,
+                    borderRadius: RADII.sm,
+                    backgroundColor: active ? colors.primarySoft : colors.surface,
+                    borderWidth: 1,
+                    borderColor: active ? colors.primary : colors.border,
                   }}
                 >
-                  <Ionicons name={v.icon as keyof typeof Ionicons.glyphMap} size={18} color={v.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>{c.name}</Text>
-                  {c.name_ur ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>{c.name_ur}</Text> : null}
-                </View>
-                {active && <Ionicons name="checkmark-circle" size={20} color={colors.primary} />}
-              </Pressable>
-            );
-          })}
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 11,
+                      backgroundColor: isDark ? v.bgDark : v.bgLight,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Ionicons name={v.icon as keyof typeof Ionicons.glyphMap} size={18} color={v.color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>{c.name}</Text>
+                    {c.name_ur ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>{c.name_ur}</Text> : null}
+                  </View>
+                  {active && <Ionicons name="checkmark-circle" size={20} color={colors.primary} />}
+                </Pressable>
+              );
+            })
+          )}
         </View>
       </BottomSheetModal>
 

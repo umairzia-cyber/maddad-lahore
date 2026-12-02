@@ -10,6 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 export function SplashIntro({ ready, fontsLoaded }: { ready: boolean; fontsLoaded: boolean }) {
   const [visible, setVisible] = useState(true);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
+  const [maxWaitElapsed, setMaxWaitElapsed] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
 
   const containerOpacity = useRef(new Animated.Value(1)).current;
@@ -71,12 +72,18 @@ export function SplashIntro({ ready, fontsLoaded }: { ready: boolean; fontsLoade
       ]),
     ]).start();
 
-    const timer = setTimeout(() => setMinTimeElapsed(true), 1500);
-    return () => clearTimeout(timer);
+    const minTimer = setTimeout(() => setMinTimeElapsed(true), 1500);
+    // Hard fail-safe cap so slow/offline networks can never trap the user on the splash screen
+    const maxTimer = setTimeout(() => setMaxWaitElapsed(true), 3500);
+    return () => {
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+    };
   }, [logoOpacity, logoScale, titleOpacity, titleTranslate, tagOpacity, tagTranslate]);
 
   useEffect(() => {
-    if (!minTimeElapsed || !ready || !fontsLoaded || dismissing.current) return;
+    const canDismiss = (minTimeElapsed && ready && fontsLoaded) || maxWaitElapsed;
+    if (!canDismiss || dismissing.current) return;
 
     // Wait one short frame so any route redirect (e.g. /welcome) has painted underneath
     const settleTimer = setTimeout(() => {
@@ -117,7 +124,7 @@ export function SplashIntro({ ready, fontsLoaded }: { ready: boolean; fontsLoade
     }, 40);
 
     return () => clearTimeout(settleTimer);
-  }, [minTimeElapsed, ready, fontsLoaded, containerOpacity, contentOpacity, contentTranslate, contentScale]);
+  }, [minTimeElapsed, maxWaitElapsed, ready, fontsLoaded, containerOpacity, contentOpacity, contentTranslate, contentScale]);
 
   if (!visible) return null;
 
