@@ -373,7 +373,50 @@ export function Hero({
               width: "100%",
             }}
           >
-            {/* Card 1: Need Help */}
+            {/* Card 1: Need Help (Royal Violet pillar — matches Post a Request & Mobile) */}
+            <div
+              style={{
+                padding: "13px 14px",
+                borderRadius: "var(--r-md)",
+                background: "var(--graphite-2)",
+                border: "1px solid var(--violet-line)",
+                boxShadow: "var(--sh-1)",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span
+                  style={{
+                    fontSize: "0.7rem",
+                    textTransform: "uppercase",
+                    fontWeight: 800,
+                    color: "var(--violet-400)",
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  {locale === "ur" ? "مدد چاہیے" : "Need Help"}
+                </span>
+                <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-2)", lineHeight: 1.45 }}>
+                  {locale === "ur"
+                    ? "اپنی ضرورت پوسٹ کریں اور قریبی کاریگروں کے پرائیویٹ ریٹس دیکھیں۔"
+                    : "Post what you need and compare private quotes."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onPost()}
+                style={{ width: "100%", justifyContent: "center" }}
+              >
+                <IconPlus size={15} aria-hidden="true" />
+                <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
+              </button>
+            </div>
+
+            {/* Card 2: Offer Services (Emerald pillar — matches Header, Mobile & Provider badges) */}
             <div
               style={{
                 padding: "13px 14px",
@@ -397,49 +440,6 @@ export function Hero({
                     letterSpacing: "0.06em",
                   }}
                 >
-                  {locale === "ur" ? "مدد چاہیے" : "Need Help"}
-                </span>
-                <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-2)", lineHeight: 1.45 }}>
-                  {locale === "ur"
-                    ? "اپنی ضرورت پوسٹ کریں اور قریبی کاریگروں کے پرائیویٹ ریٹس دیکھیں۔"
-                    : "Post what you need and compare private quotes."}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => onPost()}
-                style={{ width: "100%", justifyContent: "center" }}
-              >
-                <IconPlus size={15} aria-hidden="true" />
-                <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
-              </button>
-            </div>
-
-            {/* Card 2: Offer Services */}
-            <div
-              style={{
-                padding: "13px 14px",
-                borderRadius: "var(--r-md)",
-                background: "var(--graphite-2)",
-                border: "1px solid var(--warn-border)",
-                boxShadow: "var(--sh-1)",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "space-between",
-                gap: 10,
-              }}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <span
-                  style={{
-                    fontSize: "0.7rem",
-                    textTransform: "uppercase",
-                    fontWeight: 800,
-                    color: "var(--warn-text)",
-                    letterSpacing: "0.06em",
-                  }}
-                >
                   {locale === "ur" ? "سروس فراہم کریں · 0% لانچ" : "Offer Services · 0% Launch"}
                 </span>
                 <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-2)", lineHeight: 1.45 }}>
@@ -452,9 +452,9 @@ export function Hero({
                 type="button"
                 className="btn btn-sm"
                 onClick={onJoin}
-                style={{ width: "100%", justifyContent: "center" }}
+                style={{ width: "100%", justifyContent: "center", borderColor: "var(--emerald-line)" }}
               >
-                <IconBriefcase size={14} aria-hidden="true" />
+                <IconBriefcase size={14} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
                 <span>
                   {user?.is_worker
                     ? locale === "ur"

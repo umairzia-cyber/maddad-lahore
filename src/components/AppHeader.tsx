@@ -142,9 +142,10 @@ export function AppHeader({
             <Link
               href="/worker/profile"
               className="btn btn-sm hide-sm"
+              style={{ borderColor: "var(--emerald-line)" }}
               aria-label={locale === "ur" ? "پرووائیڈر ہب" : "Provider Hub"}
             >
-              <IconBriefcase size={15} aria-hidden="true" />
+              <IconBriefcase size={15} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
               <span className="btn-label-long">
                 {locale === "ur" ? "پرووائیڈر ہب" : "Provider Hub"}
               </span>
@@ -153,9 +154,10 @@ export function AppHeader({
             <Link
               href={user ? "/worker/profile" : "/?view=join"}
               className="btn btn-sm hide-sm"
+              style={{ borderColor: "var(--emerald-line)" }}
               aria-label={locale === "ur" ? "اپنی سروس پیش کریں" : "Offer your services"}
             >
-              <IconBriefcase size={15} aria-hidden="true" />
+              <IconBriefcase size={15} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
               <span className="btn-label-long">
                 {locale === "ur" ? "اپنی سروس پیش کریں" : "Offer Services"}
               </span>

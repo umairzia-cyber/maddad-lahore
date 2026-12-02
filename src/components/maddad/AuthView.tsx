@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useTransition } from "react";
+import Link from "next/link";
 import {
   IconPhone,
   IconShield,
@@ -81,6 +82,7 @@ export function AuthView({
     if (typeof window !== "undefined") {
       try {
         const raw =
+          localStorage.getItem("maddad_guest_draft_job_v2") ||
           sessionStorage.getItem("maddad_guest_draft_job_v2") ||
           sessionStorage.getItem("maddad_guest_draft_job_v1");
         if (raw) {
@@ -93,6 +95,10 @@ export function AuthView({
   });
   const [role, setRole] = useState<"customer" | "worker">(initialRole);
   const [selectedCategories, setSelectedCategories] = useState<number[]>([9]);
+
+  useEffect(() => {
+    setRole(initialRole);
+  }, [initialRole]);
   const [selectedAreaIds, setSelectedAreaIds] = useState<number[]>([1]);
   const [geoPicking, setGeoPicking] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(true);
@@ -940,26 +946,26 @@ export function AuthView({
                     alignItems: "flex-start",
                     textAlign: "left",
                     padding: "12px 14px",
-                    background: role === "worker" ? "rgba(124, 58, 237, 0.15)" : "var(--ink-0)",
-                    border: role === "worker" ? "1px solid var(--violet-400)" : "1px solid var(--graphite-700)",
+                    background: role === "worker" ? "var(--emerald-soft)" : "var(--ink-0)",
+                    border: role === "worker" ? "1px solid var(--emerald-line)" : "1px solid var(--graphite-700)",
                     borderRadius: "var(--radius-sm)",
                     cursor: "pointer",
                     transition: "var(--transition-fast)",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-                    <span style={{ fontWeight: 700, fontSize: "0.9rem", color: role === "worker" ? "var(--violet-200)" : "var(--text-1)" }}>
+                    <span style={{ fontWeight: 700, fontSize: "0.9rem", color: role === "worker" ? "var(--ok-text)" : "var(--text-1)" }}>
                       Service Provider (سروس فراہم کنندہ)
                     </span>
                     <input
                       type="radio"
                       checked={role === "worker"}
                       readOnly
-                      style={{ accentColor: "var(--violet-600)" }}
+                      style={{ accentColor: "var(--emerald-700)" }}
                     />
                   </div>
                   <div style={{ fontSize: "0.75rem", color: "var(--text-3)", marginTop: 4, lineHeight: 1.3 }}>
-                    Offer your services across Lahore and send private quotes — free to join.
+                    Offer your services across Lahore &amp; complete a 1-min CNIC check — 0% launch fee.
                   </div>
                 </button>
               </div>
@@ -972,12 +978,30 @@ export function AuthView({
                   background: "var(--ink-0)",
                   padding: 14,
                   borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--graphite-700)",
+                  border: "1px solid var(--emerald-line)",
                   display: "flex",
                   flexDirection: "column",
                   gap: 12,
                 }}
               >
+                <div
+                  style={{
+                    padding: "9px 12px",
+                    borderRadius: "var(--r-sm)",
+                    background: "var(--emerald-soft)",
+                    border: "1px solid var(--emerald-line)",
+                    fontSize: "0.8rem",
+                    color: "var(--text-2)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <IconShield size={15} style={{ color: "var(--ok-text)", flexShrink: 0 }} aria-hidden="true" />
+                  <span>
+                    <strong style={{ color: "var(--ok-text)" }}>Step 1 of 2:</strong> Verify your phone now, then upload your CNIC &amp; quick selfie (1 min) to start quoting &amp; listing services.
+                  </span>
+                </div>
                 <div>
                   <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 6 }}>
                     {locale === "ur" ? "اپنی سروسز / کیٹیگریز منتخب کریں (ایک یا زیادہ):" : "Select Your Services / Categories (1 or more):"}
@@ -1083,6 +1107,18 @@ export function AuthView({
               <span>{busy ? "Processing..." : "Create Account & Send Code (رجسٹر کریں)"}</span>
               <IconArrowRight size={16} />
             </button>
+
+            <p style={{ margin: "2px 0 0", fontSize: "0.76rem", color: "var(--text-3)", textAlign: "center", lineHeight: 1.5 }}>
+              By continuing, you agree to Madadgaar&apos;s{" "}
+              <Link href="/terms" style={{ color: "var(--violet-300)", textDecoration: "underline" }}>
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" style={{ color: "var(--violet-300)", textDecoration: "underline" }}>
+                Privacy Policy
+              </Link>
+              .
+            </p>
 
             {/* Sign In Button Link to Switch to Sign In Section */}
             <div
@@ -1243,6 +1279,18 @@ export function AuthView({
               <span>{busy ? "Sending Code..." : "Send Verification Code (کوڈ حاصل کریں)"}</span>
               <IconArrowRight size={16} />
             </button>
+
+            <p style={{ margin: "2px 0 0", fontSize: "0.76rem", color: "var(--text-3)", textAlign: "center", lineHeight: 1.5 }}>
+              By signing in, you agree to Madadgaar&apos;s{" "}
+              <Link href="/terms" style={{ color: "var(--violet-300)", textDecoration: "underline" }}>
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" style={{ color: "var(--violet-300)", textDecoration: "underline" }}>
+                Privacy Policy
+              </Link>
+              .
+            </p>
 
             {/* Sign Up Button Link to Switch to Sign Up Section */}
             <div

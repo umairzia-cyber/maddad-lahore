@@ -158,7 +158,8 @@ export default async function Payments() {
                 </p>
               </div>
             </div>
-            <Link href="/?view=join" className="btn btn-sm">
+            <Link href="/?view=join" className="btn btn-sm" style={{ borderColor: "var(--emerald-line)" }}>
+              <IconBriefcase size={14} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
               <span>Offer Services</span>
               <IconArrowRight size={15} className="rtl-flip" />
             </Link>

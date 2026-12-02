@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { AuthView } from "@/components/maddad/AuthView";
 
 export const metadata: Metadata = {
-  title: "Create Account · Maddadgaar Lahore",
-  description: "Create an account on Maddadgaar Lahore to post plumbing & electrical jobs or bid as an independent technician.",
+  title: "Create Account · Madadgaar Lahore",
+  description: "Create an account on Madadgaar Lahore to post local requests or offer your services across Lahore.",
 };
 
 export default async function SignUpPage({

@@ -27,10 +27,18 @@ export function NewJobClient({
       areas={areas}
       initialCategory={initialCategory}
       photoUploadsEnabled={photoUploadsEnabled}
-      onNeedAuth={(phone) => {
+      onNeedAuth={(phone, preferredRole) => {
         const qs = new URLSearchParams({ next: "/jobs/new" });
         if (phone) qs.set("phone", phone);
-        router.push(`/login?${qs.toString()}`);
+        if (preferredRole === "worker") {
+          qs.set("role", "worker");
+          router.push(`/signup?${qs.toString()}`);
+        } else {
+          router.push(`/login?${qs.toString()}`);
+        }
+      }}
+      onBecomeProvider={() => {
+        router.push(user ? "/worker/profile" : "/signup?role=worker&next=/jobs/new");
       }}
       onSuccess={(jobId) => {
         if (jobId && jobId !== "created") {

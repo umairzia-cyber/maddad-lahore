@@ -82,7 +82,14 @@ function resolveInitialTab(view?: string | null, user?: AppUser | null): TabType
   if (!view) return "marketplace";
   const v = view.toLowerCase().trim();
   if (v === "post" || v === "post_job" || v === "new") return "post";
-  if (v === "join" || v === "worker" || v === "worker_dashboard" || v === "bids") return "worker_dashboard";
+  if (v === "join") {
+    if (!user) return "auth";
+    return user.is_worker ? "worker_dashboard" : "worker_profile";
+  }
+  if (v === "worker" || v === "worker_dashboard" || v === "bids") {
+    if (!user) return "auth";
+    return user.is_worker ? "worker_dashboard" : "worker_profile";
+  }
   if (v === "profile" || v === "worker_profile") return "worker_profile";
   if (v === "jobs" || v === "dashboard" || v === "customer" || v === "customer_dashboard") return "customer_dashboard";
   if (v === "signin" || v === "login" || v === "auth" || v === "signup" || v === "register") return "auth";
@@ -122,6 +129,10 @@ function UnifiedAppContent({
   const [showDemoPersonas, setShowDemoPersonas] = useState(false);
   const [isDebugMode, setIsDebugMode] = useState(false);
   const [authInitialPhone, setAuthInitialPhone] = useState<string>("");
+  const [authInitialRole, setAuthInitialRole] = useState<"customer" | "worker">(() => {
+    const v = (initialView || "").toLowerCase().trim();
+    return v === "join" || v === "worker" ? "worker" : "customer";
+  });
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -134,8 +145,14 @@ function UnifiedAppContent({
 
   const { toasts, push: showToast } = useToasts();
 
-  // Always sync activeTab whenever URL view changes (including clearing back to Explore "/")
+  // Always sync activeTab & preferred role whenever URL view changes (including clearing back to Explore "/")
   useEffect(() => {
+    const v = (initialView || "").toLowerCase().trim();
+    if (v === "join" || v === "worker") {
+      setAuthInitialRole("worker");
+    } else if (v === "signin" || v === "login" || v === "signup" || v === "register") {
+      setAuthInitialRole("customer");
+    }
     setActiveTab(resolveInitialTab(initialView, currentUser));
   }, [initialView, currentUser]);
 
@@ -453,7 +470,16 @@ function UnifiedAppContent({
                   if (el) el.scrollIntoView({ behavior: "smooth" });
                 }, 50);
               }}
-              onJoin={() => (currentUser?.is_worker ? switchTab("worker_dashboard") : switchTab("auth"))}
+              onJoin={() => {
+                if (!currentUser) {
+                  setAuthInitialRole("worker");
+                  switchTab("auth");
+                } else if (!currentUser.is_worker) {
+                  switchTab("worker_profile");
+                } else {
+                  switchTab("worker_dashboard");
+                }
+              }}
               compact={false}
             />
 
@@ -483,9 +509,18 @@ function UnifiedAppContent({
               areas={areas}
               initialCategory={preselectedCategory}
               photoUploadsEnabled={Boolean(photoUploadsEnabled)}
-              onNeedAuth={(phone) => {
+              onNeedAuth={(phone, preferredRole) => {
                 if (phone) setAuthInitialPhone(phone);
+                setAuthInitialRole(preferredRole === "worker" ? "worker" : "customer");
                 switchTab("auth");
+              }}
+              onBecomeProvider={() => {
+                if (!currentUser) {
+                  setAuthInitialRole("worker");
+                  switchTab("auth");
+                } else {
+                  switchTab("worker_profile");
+                }
               }}
               onSuccess={(jobId) => {
                 showToast("Listing posted successfully to Lahore marketplace!");
@@ -590,6 +625,7 @@ function UnifiedAppContent({
           <AuthView
             currentUser={currentUser}
             initialMode={initialView === "signin" || initialView === "login" ? "signin" : "signup"}
+            initialRole={authInitialRole}
             initialPhone={authInitialPhone}
             onNavigateMarketplace={() => switchTab("marketplace")}
             showToast={(msg) => showToast(msg)}

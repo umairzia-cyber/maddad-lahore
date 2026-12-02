@@ -24,7 +24,8 @@ interface PostJobProps {
   areas: AreaOption[];
   initialCategory?: string | null;
   photoUploadsEnabled?: boolean;
-  onNeedAuth: (suggestedPhone?: string) => void;
+  onNeedAuth: (suggestedPhone?: string, preferredRole?: "customer" | "worker") => void;
+  onBecomeProvider?: () => void;
   onSuccess: (jobId: string) => void;
   onViewMarketplace: () => void;
 }
@@ -91,6 +92,7 @@ export function PostJobView({
   initialCategory,
   photoUploadsEnabled = false,
   onNeedAuth,
+  onBecomeProvider,
   onSuccess,
   onViewMarketplace,
 }: PostJobProps) {
@@ -296,6 +298,7 @@ export function PostJobView({
           if (typeof window !== "undefined") sessionStorage.removeItem(POST_AFTER_AUTH_KEY);
         } else {
           if (typeof window !== "undefined") {
+            localStorage.removeItem(GUEST_DRAFT_KEY);
             sessionStorage.removeItem(GUEST_DRAFT_KEY);
             sessionStorage.removeItem(POST_AFTER_AUTH_KEY);
           }
@@ -316,7 +319,7 @@ export function PostJobView({
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw = sessionStorage.getItem(GUEST_DRAFT_KEY);
+      const raw = localStorage.getItem(GUEST_DRAFT_KEY) || sessionStorage.getItem(GUEST_DRAFT_KEY);
       const shouldAutoPost = sessionStorage.getItem(POST_AFTER_AUTH_KEY) === "true";
 
       if (raw) {
@@ -355,7 +358,8 @@ export function PostJobView({
           if (d.step && [1, 2, 3].includes(d.step)) setStep(d.step);
           setDraftRestored(true);
 
-          if (user && user.id !== "guest" && shouldAutoPost && !autoPublishTriggered.current) {
+          const needsProviderFirst = d.listingType === "service_offer" && !user?.is_worker;
+          if (user && user.id !== "guest" && shouldAutoPost && !needsProviderFirst && !autoPublishTriggered.current) {
             autoPublishTriggered.current = true;
             setIsAutoPublishing(true);
             sessionStorage.removeItem(POST_AFTER_AUTH_KEY);
@@ -398,7 +402,7 @@ export function PostJobView({
     if (typeof window === "undefined" || !isDraftHydrated.current) return;
     if (!title && !description && !landmark) return;
     try {
-      sessionStorage.setItem(
+      localStorage.setItem(
         GUEST_DRAFT_KEY,
         JSON.stringify({
           step,
@@ -512,6 +516,7 @@ export function PostJobView({
 
   const handleClearDraft = () => {
     if (typeof window !== "undefined") {
+      localStorage.removeItem(GUEST_DRAFT_KEY);
       sessionStorage.removeItem(GUEST_DRAFT_KEY);
       sessionStorage.removeItem(POST_AFTER_AUTH_KEY);
     }
@@ -605,7 +610,7 @@ export function PostJobView({
     if (!user) {
       if (typeof window !== "undefined") {
         try {
-          sessionStorage.setItem(
+          localStorage.setItem(
             GUEST_DRAFT_KEY,
             JSON.stringify({
               step: 3,
@@ -635,7 +640,17 @@ export function PostJobView({
           // ignore
         }
       }
-      onNeedAuth(contactPhone.trim());
+      onNeedAuth(contactPhone.trim(), isOffer ? "worker" : "customer");
+      return;
+    }
+
+    if (isOffer && !user.is_worker) {
+      setServerError(
+        locale === "ur"
+          ? "سروس آفر شائع کرنے کے لیے پہلے پرووائیڈر اکاؤنٹ اور 1 منٹ کی CNIC تصدیق مکمل کریں۔"
+          : "Activate your Provider profile and complete the 1-minute CNIC check before publishing a service offer.",
+      );
+      if (onBecomeProvider) onBecomeProvider();
       return;
     }
 
@@ -734,6 +749,94 @@ export function PostJobView({
                   : "Alerting nearby Lahore pros right now."}
               </p>
             </div>
+          </div>
+        )}
+
+        {!user && !isOffer && !isAutoPublishing && (
+          <div
+            style={{
+              padding: "10px 14px",
+              borderRadius: "var(--r-sm)",
+              background: "var(--violet-soft)",
+              border: "1px solid var(--violet-line)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+              fontSize: "0.82rem",
+              color: "var(--text-2)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "1 1 260px" }}>
+              <IconShieldCheck size={16} style={{ color: "var(--violet-400)", flexShrink: 0 }} aria-hidden="true" />
+              <span>
+                {locale === "ur"
+                  ? "آپ کا ڈرافٹ خودکار محفوظ ہو رہا ہے · شائع کرنے سے پہلے 30 سیکنڈ میں فون تصدیق کریں تاکہ آپ کے ریٹس، چیٹ اور بکنگز محفوظ رہیں۔"
+                  : "Draft auto-saved · You'll verify your phone (30 sec) before publishing so your quotes, private chat & bookings stay saved to your account."}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ fontSize: "0.78rem", color: "var(--violet-300)", fontWeight: 700 }}
+              onClick={() => onNeedAuth(contactPhone.trim() || undefined, "customer")}
+            >
+              {locale === "ur" ? "لاگ اِن کریں" : "Sign in"}
+            </button>
+          </div>
+        )}
+
+        {isOffer && (!user || !user.is_worker) && !isAutoPublishing && (
+          <div
+            style={{
+              padding: "12px 14px",
+              borderRadius: "var(--r-sm)",
+              background: "var(--emerald-soft)",
+              border: "1px solid var(--emerald-line)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              fontSize: "0.83rem",
+              color: "var(--text-2)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 9, flex: "1 1 280px" }}>
+              <IconShieldCheck size={18} style={{ color: "var(--ok-text)", flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+              <div>
+                <div style={{ fontWeight: 700, color: "var(--ok-text)", marginBottom: 2 }}>
+                  {locale === "ur"
+                    ? "پرووائیڈر اکاؤنٹ اور 1 منٹ کی CNIC تصدیق ضروری ہے"
+                    : "Provider Account & 1-Minute CNIC Check Required"}
+                </div>
+                <span style={{ lineHeight: 1.45 }}>
+                  {!user
+                    ? locale === "ur"
+                      ? "سروس آفر شائع کرنے کے لیے پرووائیڈر اکاؤنٹ اور شناختی کارڈ چیک درکار ہے۔ آپ کی تفصیل محفوظ رہے گی اور شائع کرنے سے پہلے تصدیق مکمل ہوگی۔"
+                      : "Listing a service requires a Provider account & CNIC check. Your details auto-save — you'll verify your phone & upload your CNIC before publishing."
+                    : locale === "ur"
+                      ? "آپ بطور کسٹمر لاگ اِن ہیں۔ سروس آفر شائع کرنے سے پہلے اپنا پرووائیڈر پروفائل اور CNIC تصدیق مکمل کریں۔"
+                      : "You're signed in as a Customer. Activate your Provider profile & 1-minute CNIC check before publishing a service offer."}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ borderColor: "var(--emerald-line)", fontWeight: 700 }}
+              onClick={() => {
+                if (onBecomeProvider) onBecomeProvider();
+                else onNeedAuth(contactPhone.trim() || undefined, "worker");
+              }}
+            >
+              <span>
+                {!user
+                  ? locale === "ur" ? "پرووائیڈر رجسٹر کریں →" : "Register as Provider →"
+                  : locale === "ur" ? "CNIC اور پروفائل مکمل کریں →" : "Complete Provider & CNIC Check →"}
+              </span>
+            </button>
           </div>
         )}
 
@@ -1502,9 +1605,17 @@ export function PostJobView({
                       ? "شائع ہو رہا ہے..."
                       : "Publishing…"
                     : !user
-                    ? locale === "ur"
+                    ? isOffer
+                      ? locale === "ur"
+                        ? "پرووائیڈر تصدیق (CNIC) کر کے شائع کریں"
+                        : "Verify as Provider & Publish"
+                      : locale === "ur"
                       ? "فون تصدیق کر کے شائع کریں"
                       : "Verify Phone & Publish"
+                    : isOffer && !user.is_worker
+                    ? locale === "ur"
+                      ? "پرووائیڈر اور CNIC چیک مکمل کریں"
+                      : "Complete Provider & CNIC Check"
                     : isOffer
                     ? locale === "ur" ? "سروس آفر شائع کریں" : "Publish Service Offer"
                     : isGig
