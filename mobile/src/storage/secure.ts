@@ -10,6 +10,7 @@ const DRAFT_KEY = "madadgaar_post_draft_v1";
 const LOCATION_KEY = "madadgaar_user_location_v1";
 const WELCOME_SEEN_KEY = "madadgaar_welcome_seen_v1";
 const APP_MODE_KEY = "madadgaar_app_mode_v1";
+const BOOTSTRAP_CACHE_KEY = "madadgaar_bootstrap_ref_v1";
 
 export interface StoredLocation {
   areaId: number | null;
@@ -147,5 +148,22 @@ export async function setStoredAppMode(mode: "customer" | "provider" | null): Pr
     else await AsyncStorage.removeItem(APP_MODE_KEY);
   } catch {
     // Ignore storage errors
+  }
+}
+
+export async function getCachedBootstrapRef<T>(): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(BOOTSTRAP_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedBootstrapRef(data: unknown): Promise<void> {
+  try {
+    await AsyncStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
   }
 }

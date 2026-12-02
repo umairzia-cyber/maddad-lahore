@@ -46,6 +46,7 @@ export default function ExploreScreen() {
     detectMyLocation,
     selectManualArea,
     setStrictAreaFilter,
+    refreshBootstrap,
   } = useApp();
 
   const [search, setSearch] = useState("");
@@ -77,7 +78,10 @@ export default function ExploreScreen() {
   useFocusEffect(
     useCallback(() => {
       void refetch();
-    }, [refetch]),
+      if (categories.length === 0 || areas.length === 0) {
+        void refreshBootstrap();
+      }
+    }, [refetch, refreshBootstrap, categories.length, areas.length]),
   );
 
   const areaCoordMap = useMemo(() => {
@@ -495,6 +499,7 @@ export default function ExploreScreen() {
             refreshing={isRefetching}
             onRefresh={() => {
               void refetch();
+              void refreshBootstrap();
             }}
             tintColor={colors.primary}
           />

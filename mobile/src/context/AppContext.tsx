@@ -8,6 +8,7 @@ import * as Updates from "expo-updates";
 import type { ApiArea, ApiCategory, ApiDemoAccount, ApiUser, BootstrapResponse, Locale } from "@shared";
 import { api, setApiToken, setOnUnauthorized } from "@/api/client";
 import {
+  getCachedBootstrapRef,
   getHasSeenWelcome,
   getStoredAppMode,
   getStoredLocale,
@@ -15,6 +16,7 @@ import {
   getStoredPushToken,
   getStoredThemeMode,
   getStoredToken,
+  setCachedBootstrapRef,
   setHasSeenWelcome,
   setStoredAppMode,
   setStoredLocale,
@@ -86,12 +88,33 @@ const DEFAULT_SETTINGS = {
   identityPolicy: "pending_ok",
 };
 
+// Bundled instant fallback so the 16 Lahore categories never flash empty on first-ever cold start or slow networks.
+// Live /api/v1/bootstrap (and AsyncStorage cache) always overrides this immediately when available.
+const FALLBACK_CATEGORIES: ApiCategory[] = [
+  { id: 9, slug: "beauty-salon", name: "Salon & Mehndi", name_ur: "سیلون و مہندی", typical_min_pkr: 1500, typical_max_pkr: 8000 },
+  { id: 10, slug: "home-care", name: "Maids & Cleaning", name_ur: "ملازمہ و صفائی", typical_min_pkr: 1500, typical_max_pkr: 6000 },
+  { id: 11, slug: "tailoring", name: "Darzi & Stitching", name_ur: "درزی و سلائی", typical_min_pkr: 1200, typical_max_pkr: 6000 },
+  { id: 7, slug: "education", name: "Home Tuition", name_ur: "ہوم و قرآن ٹیوشن", typical_min_pkr: 5000, typical_max_pkr: 20000 },
+  { id: 12, slug: "moving-delivery", name: "Shifting & Loader", name_ur: "شفٹنگ و لوڈر", typical_min_pkr: 2500, typical_max_pkr: 15000 },
+  { id: 13, slug: "events-catering", name: "Events & Catering", name_ur: "ایونٹس و کیٹرنگ", typical_min_pkr: 5000, typical_max_pkr: 35000 },
+  { id: 4, slug: "appliances", name: "AC & Appliances", name_ur: "اے سی و اپلائنسز", typical_min_pkr: 1500, typical_max_pkr: 6000 },
+  { id: 1, slug: "plumbing", name: "Plumbing", name_ur: "پلمبنگ و سینیٹری", typical_min_pkr: 1200, typical_max_pkr: 4500 },
+  { id: 2, slug: "electrical", name: "Electrical", name_ur: "الیکٹریکل و یو پی ایس", typical_min_pkr: 1000, typical_max_pkr: 4000 },
+  { id: 5, slug: "carpentry", name: "Carpentry", name_ur: "کارپینٹری و فرنیچر", typical_min_pkr: 1800, typical_max_pkr: 6500 },
+  { id: 6, slug: "painting", name: "Painting & Decor", name_ur: "پینٹنگ و تزئین", typical_min_pkr: 3000, typical_max_pkr: 18000 },
+  { id: 3, slug: "home-repairs", name: "Home Repairs", name_ur: "گھریلو مرمت", typical_min_pkr: 1500, typical_max_pkr: 5000 },
+  { id: 14, slug: "auto-mechanics", name: "Car & Bike", name_ur: "کار و بائیک سروس", typical_min_pkr: 1000, typical_max_pkr: 5000 },
+  { id: 15, slug: "digital-tech", name: "IT & Digital", name_ur: "آئی ٹی و ڈیزائن", typical_min_pkr: 1500, typical_max_pkr: 15000 },
+  { id: 8, slug: "jobs-work", name: "Local Gigs", name_ur: "مقامی گگز و سٹاف", typical_min_pkr: 2000, typical_max_pkr: 15000 },
+  { id: 16, slug: "other-services", name: "General Help", name_ur: "دیگر مقامی مدد", typical_min_pkr: 1000, typical_max_pkr: 5000 },
+];
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const systemScheme = useColorScheme();
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<ApiUser | null>(null);
-  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>(FALLBACK_CATEGORIES);
   const [areas, setAreas] = useState<ApiArea[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [features, setFeatures] = useState(DEFAULT_FEATURES);
@@ -114,18 +137,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const refreshBootstrap = useCallback(async () => {
-    try {
-      const data = await api.bootstrap();
-      setUser(data.user);
-      setCategories(data.categories || []);
-      setAreas(data.areas || []);
-      setUnreadNotifications(data.unreadNotifications || 0);
-      setFeatures(data.features || DEFAULT_FEATURES);
-      setSettings(data.settings || DEFAULT_SETTINGS);
-      setDemoAccounts(data.demoAccounts || []);
-    } catch {
-      // Keep cached state when offline
+  const refreshBootstrap = useCallback(async (): Promise<void> => {
+    const attemptFetch = async (): Promise<boolean> => {
+      try {
+        const data = await api.bootstrap();
+        setUser(data.user);
+        if (data.categories && data.categories.length > 0) {
+          setCategories(data.categories);
+        }
+        if (data.areas && data.areas.length > 0) {
+          setAreas(data.areas);
+        }
+        setUnreadNotifications(data.unreadNotifications || 0);
+        setFeatures(data.features || DEFAULT_FEATURES);
+        setSettings(data.settings || DEFAULT_SETTINGS);
+        setDemoAccounts(data.demoAccounts || []);
+        if ((data.categories && data.categories.length > 0) || (data.areas && data.areas.length > 0)) {
+          void setCachedBootstrapRef({
+            categories: data.categories || [],
+            areas: data.areas || [],
+          });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const ok = await attemptFetch();
+    if (!ok) {
+      // Automatic resilient background retry (handles Vercel cold starts & post-OTA network reset)
+      await new Promise((r) => setTimeout(r, 1500));
+      const retry1 = await attemptFetch();
+      if (!retry1) {
+        await new Promise((r) => setTimeout(r, 3500));
+        await attemptFetch();
+      }
     }
   }, []);
 
@@ -278,17 +325,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Hydrate persisted token, locale, theme, location & bootstrap
+  // Hydrate persisted token, locale, theme, location, cached categories/areas & live bootstrap
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [tok, loc, tm, savedLoc, seenWelcome, savedMode] = await Promise.all([
+      const [tok, loc, tm, savedLoc, seenWelcome, savedMode, cachedRef] = await Promise.all([
         getStoredToken(),
         getStoredLocale(),
         getStoredThemeMode(),
         getStoredLocation(),
         getHasSeenWelcome(),
         getStoredAppMode(),
+        getCachedBootstrapRef<{ categories?: ApiCategory[]; areas?: ApiArea[] }>(),
       ]);
       if (!alive) return;
       setApiToken(tok);
@@ -296,8 +344,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setThemeModeState(tm);
       if (savedLoc) setUserLocation(savedLoc);
       if (savedMode) setPreferredModeState(savedMode);
+      if (cachedRef?.categories && cachedRef.categories.length > 0) {
+        setCategories(cachedRef.categories);
+      }
+      if (cachedRef?.areas && cachedRef.areas.length > 0) {
+        setAreas(cachedRef.areas);
+      }
       setHasSeenWelcomeState(Boolean(seenWelcome || tok));
-      await refreshBootstrap();
+
+      // Don't block app launch on slow cold starts — race bootstrap against a 2.2s splash budget
+      // while letting refreshBootstrap (and its retries) finish updating silently in the background.
+      const bootstrapPromise = refreshBootstrap();
+      await Promise.race([bootstrapPromise, new Promise((r) => setTimeout(r, 2200))]);
       if (alive) setReady(true);
       if (tok) void registerForPushIfPossible();
     })();

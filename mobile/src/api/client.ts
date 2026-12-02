@@ -137,8 +137,8 @@ async function request<T>(
 }
 
 export const api = {
-  // Bootstrap (fast 4s cap so startup never stalls on flaky mobile networks)
-  bootstrap: () => request<BootstrapResponse>("/api/v1/bootstrap", { skipAuthClear: true, timeoutMs: 4_000 }),
+  // Bootstrap (10s cap handles Vercel/Supabase cold starts without aborting prematurely; UI hydrates cache in 0ms)
+  bootstrap: () => request<BootstrapResponse>("/api/v1/bootstrap", { skipAuthClear: true, timeoutMs: 10_000 }),
 
   // Auth
   requestOtp: (phone: string, channel: "whatsapp" | "sms" = "whatsapp") =>
