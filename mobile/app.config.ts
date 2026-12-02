@@ -76,7 +76,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: false,
   },
   extra: {
-    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL || "http://localhost:3000",
+    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL || "https://maddadgaar-three.vercel.app",
     supportsRTL: true,
   },
 });
