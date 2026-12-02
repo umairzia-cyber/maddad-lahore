@@ -2539,12 +2539,9 @@ dialog.dialog::backdrop {
   }
 }
 
-.hide-sm {
-  display: none;
-}
-@media (min-width: 640px) {
+@media (max-width: 639.98px) {
   .hide-sm {
-    display: initial;
+    display: none !important;
   }
 }
 
