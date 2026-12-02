@@ -112,7 +112,7 @@ export default async function PublicProviderProfilePage({ params }: { params: { 
           </div>
 
           <Link href="/jobs/new" className="btn btn-primary btn-sm">
-            {locale === "ur" ? "مفت درخواست پوسٹ کریں" : "Post a Free Request"}
+            {locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}
           </Link>
         </div>
 

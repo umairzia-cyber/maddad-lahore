@@ -296,7 +296,7 @@ export function Hero({
             className="hero-eyebrow"
             style={locale === "ur" ? { letterSpacing: "normal", lineHeight: 1.6, paddingBottom: 2 } : undefined}
           >
-            {locale === "ur" ? "لاہور کی اوپن لوکل سروسز مارکیٹ پلیس" : "Lahore's Open Local Marketplace · Everything in One Place"}
+            {locale === "ur" ? "لاہور · ہر کام، آسان" : "Lahore · Har kaam, aasaan."}
           </span>
 
           <h1
@@ -317,8 +317,8 @@ export function Hero({
             }
           >
             {locale === "ur"
-              ? "لاہور میں کسی بھی کام یا سروس کی ضرورت ہے؟"
-              : "Need local help in Lahore? Find anyone, for anything."}
+              ? "لاہور میں جو بھی کام ہو، قریبی کاریگروں سے ریٹ لیں"
+              : "Anything you need in Lahore, quoted by locals."}
           </h1>
 
           {!compact && (
@@ -335,18 +335,18 @@ export function Hero({
               }
             >
               {locale === "ur"
-                ? "مہندی اور ہوم سیلون، گھریلو صفائی، درزی، ٹیوشن، گھر شفٹنگ، ایونٹس، مرمت یا کوئی بھی مقامی کام — مفت پوسٹ کریں اور لاہور کے 20 سے زائد علاقوں میں قریبی سروس فراہم کنندگان سے براہ راست ریٹ حاصل کریں۔"
-                : "From home salon, mehndi, maids, darzi, and tuition to house shifting, events, car care, repairs, and local gigs — post free and compare private quotes across 20+ Lahore neighbourhoods with 0% commission."}
+                ? "مہندی اور ہوم سیلون، صفائی، درزی، ٹیوشن، گھر شفٹنگ، ایونٹس، مرمت یا مقامی گگز — لاہور کے 20 سے زائد علاقوں میں قریبی سروس فراہم کنندگان سے براہ راست پرائیویٹ ریٹ حاصل کریں۔"
+                : "From home salon, mehndi, maids, darzi, and tuition to house shifting, events, car care, repairs, and local gigs — compare private quotes across 20+ Lahore neighbourhoods."}
             </p>
           )}
 
-          {/* Dual Action Customer Choices */}
+          {/* Dual Action Choices */}
           <div
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
               gap: 14,
-              margin: "16px 0 12px",
+              margin: "16px 0 14px",
               width: "100%",
             }}
           >
@@ -367,7 +367,7 @@ export function Hero({
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
                   <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 800, color: "var(--emerald-700)", letterSpacing: "0.06em" }}>
-                    {locale === "ur" ? "مدد چاہیے · بالکل مفت" : "Need Help · Free to Post"}
+                    {locale === "ur" ? "مدد چاہیے" : "Need Help"}
                   </span>
                 </div>
                 <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "var(--text)" }}>
@@ -376,7 +376,7 @@ export function Hero({
                 <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
                   {locale === "ur"
                     ? "مہندی، درزی، ٹیوشن، صفائی، شفٹنگ یا مرمت؟ 30 سیکنڈ میں پوسٹ کریں اور قریبی لوگوں سے براہ راست ریٹس حاصل کریں۔"
-                    : "Need a mehndi artist, darzi, tutor, maid, loader, or repair? Post in 30 seconds and compare private quotes from nearby providers."}
+                    : "Need a mehndi artist, darzi, tutor, maid, loader, or repair? Post in 30 seconds and compare private quotes from nearby pros."}
                 </p>
               </div>
 
@@ -387,7 +387,7 @@ export function Hero({
                 style={{ width: "100%", justifyContent: "center" }}
               >
                 <IconPlus size={16} aria-hidden="true" />
-                <span>{locale === "ur" ? "درخواست پوسٹ کریں (مفت)" : "Post a Request (Free)"}</span>
+                <span>{locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request"}</span>
               </button>
             </div>
 
@@ -416,8 +416,8 @@ export function Hero({
                 </h3>
                 <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-2)", lineHeight: 1.5 }}>
                   {locale === "ur"
-                    ? "اپنی سروسز اور لاہور کے علاقے منتخب کریں، براہ راست کوٹیشن بھیجیں اور 100% کمائی خود رکھیں۔"
-                    : "Choose your categories and Lahore areas, reply directly to local requests, and keep 100% of what you earn."}
+                    ? "شناختی کارڈ کی تصدیق کریں، لاہور کے علاقے چنیں اور قریبی درخواستوں پر براہ راست ریٹ بھیجیں۔"
+                    : "Verify your CNIC in 1 minute, choose your Lahore neighbourhoods, and send private quotes to nearby clients."}
                 </p>
               </div>
 
@@ -431,8 +431,8 @@ export function Hero({
                 <span>
                   {user?.is_worker
                     ? locale === "ur"
-                      ? "سروس پورٹل کھولیں"
-                      : "Open Provider Portal"
+                      ? "پرووائیڈر ہب کھولیں"
+                      : "Open Provider Hub"
                     : locale === "ur"
                     ? "اپنی سروس رجسٹر کریں"
                     : "Offer Your Services"}
@@ -441,26 +441,11 @@ export function Hero({
             </div>
           </div>
 
-          {/* Quick Sub-Link for Provider Sign Up */}
-          <div style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: "0.8rem", color: "var(--text-3)" }}>
-              {locale === "ur" ? "کوئی بھی ہنر یا سروس پیش کرتے ہیں؟" : "Offer a skill, trade, tuition, or local service?"}
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={onJoin}
-              style={{ fontSize: "0.8rem", padding: "2px 6px", color: "var(--emerald-700)", fontWeight: 700 }}
-            >
-              <span>{user?.is_worker ? (locale === "ur" ? "پرووائیڈر پورٹل کھولیں →" : "Open Provider Portal →") : (locale === "ur" ? "بطور سروس فراہم کنندہ شامل ہوں →" : "Register as a Provider →")}</span>
-            </button>
-          </div>
-
           <div className="hero-reassurance">
             <span>
               {locale === "ur"
-                ? "مفت پوسٹنگ · ریٹس کا موازنہ · آپ کے گھر کا پتہ باہمی رضامندی تک خفیہ رہتا ہے"
-                : "Free to post · Compare private quotes · Your street address stays hidden until you hire"}
+                ? "شناختی کارڈ تصدیق شدہ · پرائیویٹ ریٹس · آپ کے گھر کا پتہ باہمی رضامندی تک خفیہ رہتا ہے"
+                : "CNIC-checked pros · Private quotes · Your street address stays hidden until you hire"}
             </span>
           </div>
         </div>

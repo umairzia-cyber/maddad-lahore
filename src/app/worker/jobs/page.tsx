@@ -35,7 +35,7 @@ export default async function WorkerJobsPage() {
       </div>
 
       <p className="lead">
-        Open requests matching your categories within your Lahore coverage radius (starting at 6 km). Only approximate neighbourhoods and rounded distances are shown until hired.
+        Open requests matching your categories in your nearby Lahore coverage areas. Only approximate neighbourhoods and rounded distances are shown until hired.
       </p>
 
       {jobs.length === 0 ? (

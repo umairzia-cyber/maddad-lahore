@@ -6,7 +6,7 @@ import { useI18n } from "./maddad/I18nContext";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function SiteFooter({ initialTheme = "light" }: { initialTheme?: "light" | "dark" }) {
+export function SiteFooter({ initialTheme = "dark" }: { initialTheme?: "light" | "dark" }) {
   const { locale } = useI18n();
 
   return (
@@ -14,12 +14,12 @@ export function SiteFooter({ initialTheme = "light" }: { initialTheme?: "light" 
       <div className="site-footer-inner">
         <div>
           <div style={{ fontWeight: 700, color: "var(--text)", fontSize: "0.95rem" }}>
-            {locale === "ur" ? "© مددگار لاہور · لاہور کی اوپن لوکل سروسز مارکیٹ پلیس" : "© Madadgaar Lahore · Open Local Services & Gigs Marketplace"}
+            {locale === "ur" ? "© مددگار لاہور · ہر کام، آسان" : "© Madadgaar Lahore · Har kaam, aasaan."}
           </div>
           <div style={{ fontSize: "0.82rem", color: "var(--text-3)", marginTop: 4, maxWidth: 580 }}>
             {locale === "ur"
-              ? "لاہور میں ہوم سیلون، صفائی، درزی، ٹیوشن، شفٹنگ، مرمت اور ہر طرح کی مقامی سروسز کا محفوظ نیٹ ورک۔ تمام لین دین براہ راست فریقین کے درمیان ہوتا ہے — 0% کمیشن، کوئی رقم ہولڈ نہیں کی جاتی۔"
-              : "Zero-commission local marketplace for Lahore — from mehndi, maids, darzi, and tutoring to shifting, events, and home repairs. Direct communication and direct payment with zero funds held."}
+              ? "لاہور میں ہوم سیلون، صفائی، درزی، ٹیوشن، شفٹنگ، مرمت اور ہر طرح کی مقامی سروسز کا محفوظ نیٹ ورک۔ تمام لین دین براہ راست فریقین کے درمیان ہوتا ہے — کوئی رقم ہولڈ نہیں کی جاتی۔"
+              : "Lahore's open local services & gigs marketplace — from mehndi, maids, darzi, and tutoring to shifting, events, and home repairs. Direct communication and direct payment with zero funds held."}
           </div>
         </div>
 

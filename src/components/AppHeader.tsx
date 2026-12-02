@@ -18,7 +18,7 @@ export interface HeaderUser {
 export function AppHeader({
   user,
   unreadCount = 0,
-  initialTheme = "light",
+  initialTheme = "dark",
 }: {
   user: HeaderUser | null;
   unreadCount?: number;
@@ -137,16 +137,16 @@ export function AppHeader({
             <Link
               href="/worker/profile"
               className="btn btn-sm hide-sm"
-              aria-label={locale === "ur" ? "سروس پروفائل" : "Provider profile"}
+              aria-label={locale === "ur" ? "پرووائیڈر ہب" : "Provider Hub"}
             >
               <IconBriefcase size={15} aria-hidden="true" />
               <span className="btn-label-long">
-                {locale === "ur" ? "سروس پروفائل" : "Provider Profile"}
+                {locale === "ur" ? "پرووائیڈر ہب" : "Provider Hub"}
               </span>
             </Link>
-          ) : !user ? (
+          ) : (
             <Link
-              href="/?view=join"
+              href={user ? "/worker/profile" : "/?view=join"}
               className="btn btn-sm hide-sm"
               aria-label={locale === "ur" ? "اپنی سروس پیش کریں" : "Offer your services"}
             >
@@ -155,7 +155,7 @@ export function AppHeader({
                 {locale === "ur" ? "اپنی سروس پیش کریں" : "Offer Services"}
               </span>
             </Link>
-          ) : null}
+          )}
 
           {user ? (
             <form action={logoutAction}>

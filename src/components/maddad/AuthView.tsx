@@ -174,6 +174,7 @@ export function AuthView({
   }, []);
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [providerOnboardStep, setProviderOnboardStep] = useState(false);
   const [devCode, setDevCode] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -315,6 +316,9 @@ export function AuthView({
 
       if (hasPendingPost) {
         window.location.href = "/?view=post";
+      } else if (mode === "signup" && role === "worker") {
+        // Mirror mobile Step 2: guide newly registered providers straight to CNIC verification
+        setProviderOnboardStep(true);
       } else if (safeNext) {
         window.location.href = safeNext;
       } else if (typeof window !== "undefined" && window.location.pathname.startsWith("/login")) {
@@ -334,6 +338,92 @@ export function AuthView({
       window.location.reload();
     });
   };
+
+  if (providerOnboardStep) {
+    return (
+      <div style={{ maxWidth: 580, margin: "24px auto", width: "100%", padding: "0 14px" }}>
+        <div
+          className="card"
+          style={{
+            borderColor: "var(--emerald-line)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className="pill pill-ok">
+              <IconShield size={14} aria-hidden="true" />
+              <span>{locale === "ur" ? "مرحلہ 2 از 2 · شناختی کارڈ تصدیق" : "Step 2 of 2 · Identity Check"}</span>
+            </span>
+          </div>
+
+          <div>
+            <h2 style={{ margin: "0 0 6px" }}>
+              {locale === "ur" ? "آپ کا پرووائیڈر اکاؤنٹ تیار ہے!" : "Your Provider Account is live!"}
+            </h2>
+            <p className="meta" style={{ margin: 0, lineHeight: 1.6 }}>
+              {locale === "ur"
+                ? "لاہور کے کسٹمرز تصدیق شدہ کاریگروں کو ترجیح دیتے ہیں۔ اپنا شناختی کارڈ اور لائیو سیلفی اپ لوڈ کر کے تصدیقی بیج حاصل کریں۔ (دستاویزات مکمل خفیہ رہتی ہیں)"
+                : "Lahore clients trust Verified Providers first. Upload your CNIC front/back and a quick live selfie in Provider Hub to earn your Verified badge. Your documents stay strictly private."}
+            </p>
+          </div>
+
+          <div
+            style={{
+              padding: 14,
+              borderRadius: "var(--r-sm)",
+              background: "var(--graphite-1)",
+              border: "1px solid var(--line)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+              fontSize: "0.86rem",
+              color: "var(--text-2)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconCheck size={15} aria-hidden="true" />
+              <span>{locale === "ur" ? "شناختی کارڈ فرنٹ + بیک + لائیو سیلفی" : "CNIC Front + Back + Live Selfie (1 minute)"}</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconCheck size={15} aria-hidden="true" />
+              <span>{locale === "ur" ? "خواتین کاریگروں کے لیے پروفائل تصویر خفیہ رکھنے کا آپشن" : "Female-safe option to keep your profile photo private"}</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconCheck size={15} aria-hidden="true" />
+              <span>{locale === "ur" ? "لاہور کے قریبی کاموں پر فوری کوٹیشن بھیجیں" : "Browse nearby Lahore requests & send private quotes right away"}</span>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ width: "100%", justifyContent: "center" }}
+              onClick={() => {
+                window.location.href = "/worker/profile";
+              }}
+            >
+              <IconShield size={16} aria-hidden="true" />
+              <span>{locale === "ur" ? "شناختی کارڈ کی تصدیق مکمل کریں →" : "Verify CNIC in Provider Hub →"}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ width: "100%", justifyContent: "center" }}
+              onClick={() => {
+                window.location.href = "/worker/jobs";
+              }}
+            >
+              <span>{locale === "ur" ? "ابھی قریبی کام دیکھیں (تصدیق بعد میں)" : "Browse Nearby Work first (verify later)"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ maxWidth: 580, margin: "24px auto", width: "100%", padding: "0 14px" }}>

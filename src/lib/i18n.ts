@@ -24,8 +24,8 @@ export const en = {
   "nav.language": "Language",
 
   // Hero
-  "hero.eyebrow": "LAHORE'S OPEN LOCAL MARKETPLACE",
-  "hero.title": "Need local help in Lahore? Find anyone, for anything.",
+  "hero.eyebrow": "LAHORE · HAR KAAM, AASAAN.",
+  "hero.title": "Anything you need in Lahore, quoted by locals.",
   "hero.subtitle": "From mehndi, maids, darzi, and home tuition to shifting, events, repairs, and local gigs — compare private quotes across Lahore.",
   "hero.cta_post": "Post a request →",
   "hero.cta_worker": "Offer your services",

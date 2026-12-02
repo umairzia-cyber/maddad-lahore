@@ -211,8 +211,8 @@ export default async function WorkerProfilePage() {
             <legend>{locale === "ur" ? "لاہور کے سروس ایریاز" : "Lahore service areas"}</legend>
             <p className="hint" style={{ marginTop: 0 }}>
               {locale === "ur"
-                ? "وہ علاقے منتخب کریں جہاں آپ کام کے لیے جانے کو تیار ہیں۔ ہم 6 کلومیٹر کے اندر نئی درخواستوں کی اطلاع بھیجتے ہیں۔"
-                : "Select neighbourhoods you cover. Nearby requests within 6 km alert you automatically."}
+                ? "وہ علاقے منتخب کریں جہاں آپ کام کے لیے جانے کو تیار ہیں۔ قریبی نئی درخواستوں کی اطلاع خودکار ملے گی۔"
+                : "Select neighbourhoods you cover. Nearby Lahore requests alert you automatically."}
             </p>
             <GeoHelper areas={areas} mode="areas" />
             <div className="checks" style={{ marginTop: 12 }}>

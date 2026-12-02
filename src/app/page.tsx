@@ -9,9 +9,9 @@ import { DEMO_ACCOUNTS, demoAccountsEnabled, photoUploadEnabled } from "@/lib/co
 import UnifiedMaddadApp from "@/components/UnifiedMaddadApp";
 
 export const metadata: Metadata = {
-  title: "Madadgaar Lahore – Local Services, Gigs & Everyday Help Across Lahore",
+  title: "Madadgaar Lahore – Har kaam, aasaan.",
   description:
-    "Lahore's open local marketplace for everything — home salon & mehndi, maids & cleaning, darzi/tailoring, home tuition, shifting & loaders, events, repairs, and local gigs. Free to post.",
+    "Anything you need in Lahore, quoted by locals — home salon & mehndi, maids & cleaning, darzi/tailoring, home tuition, shifting & loaders, events, repairs, and local gigs.",
   keywords: [
     "Lahore local services",
     "home salon mehndi Lahore",
@@ -24,16 +24,16 @@ export const metadata: Metadata = {
     "Madadgaar",
   ],
   openGraph: {
-    title: "Madadgaar Lahore – Post Any Request, Compare Local Quotes, Hire Direct",
+    title: "Madadgaar Lahore – Anything You Need in Lahore, Quoted by Locals",
     description:
-      "Find or offer any local service across 20+ Lahore neighbourhoods with privacy-first address protection and free posting.",
-    url: "https://maddadgaar.vercel.app/",
+      "Find or offer any local service across 20+ Lahore neighbourhoods with privacy-first address protection and CNIC-checked pros.",
+    url: "https://maddadgaar-three.vercel.app/",
     siteName: "Madadgaar Lahore",
     locale: "en_PK",
     type: "website",
   },
   alternates: {
-    canonical: "https://maddadgaar.vercel.app/",
+    canonical: "https://maddadgaar-three.vercel.app/",
   },
 };
 
