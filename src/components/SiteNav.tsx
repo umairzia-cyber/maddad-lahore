@@ -11,20 +11,32 @@ export default function SiteNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname() ?? "/";
   const view = useSearchParams()?.get("view");
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [showBar, setShowBar] = useState(false);
 
   useEffect(() => {
     setPendingHref(null);
+    setShowBar(false);
   }, [pathname, view]);
 
   useEffect(() => {
-    if (!pendingHref) return;
-    const t = setTimeout(() => setPendingHref(null), 4000);
-    return () => clearTimeout(t);
+    if (!pendingHref) {
+      setShowBar(false);
+      return;
+    }
+    const barTimer = setTimeout(() => setShowBar(true), 250);
+    const clearTimer = setTimeout(() => {
+      setPendingHref(null);
+      setShowBar(false);
+    }, 4000);
+    return () => {
+      clearTimeout(barTimer);
+      clearTimeout(clearTimer);
+    };
   }, [pendingHref]);
 
   return (
     <>
-      {pendingHref && <div className="nav-progress-bar" aria-hidden="true" />}
+      {showBar && <div className="nav-progress-bar" aria-hidden="true" />}
       <nav className="header-nav" aria-label="Main">
         {items.map((it) => {
           const [path] = it.href.split("?");

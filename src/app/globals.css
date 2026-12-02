@@ -783,11 +783,11 @@ a:hover {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 2px;
   z-index: 9999;
-  background: linear-gradient(90deg, var(--violet-500), var(--emerald-400), var(--violet-500));
+  background: linear-gradient(90deg, var(--violet-600), var(--violet-400), var(--violet-600));
   background-size: 200% 100%;
-  animation: navProgressSlide 1.1s linear infinite;
+  animation: navProgressSlide 1.2s linear infinite;
   pointer-events: none;
 }
 .nav-skeleton {
