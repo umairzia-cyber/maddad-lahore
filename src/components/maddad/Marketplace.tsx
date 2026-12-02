@@ -34,6 +34,13 @@ import {
   IconWhatsApp,
   IconChevronLeft,
   IconChevronRight,
+  IconSparkles,
+  IconHelpCircle,
+  IconMessageCircle,
+  IconBarChart,
+  IconRadio,
+  IconGrid,
+  CategoryIconBadge,
 } from "../icons";
 import { submitBidAction, submitInquiryAction, getCustomerBidsAction, getUnreadChatCountsAction } from "@/app/actions";
 import type { AppUser, AreaOption, CategoryOption, PublicJobItem } from "./types";
@@ -58,28 +65,14 @@ import {
   VerifiedProviderCard,
 } from "./TechnicianRateCards";
 
-export function categoryEmoji(slug: string): string {
-  const s = slug.toLowerCase();
-  if (s.includes("beauty") || s.includes("salon") || s.includes("mehndi")) return "💄";
-  if (s.includes("maid") || s.includes("care") || s.includes("clean")) return "🧹";
-  if (s.includes("tailor") || s.includes("darzi") || s.includes("stitch")) return "🪡";
-  if (s.includes("tutor") || s.includes("edu")) return "📚";
-  if (s.includes("mov") || s.includes("shift") || s.includes("deliver")) return "🚚";
-  if (s.includes("event") || s.includes("cater") || s.includes("photo")) return "🎉";
-  if (s.includes("appliance") || s.includes("ac")) return "❄️";
-  if (s.includes("plumb")) return "🚿";
-  if (s.includes("electr")) return "⚡";
-  if (s.includes("carpent") || s.includes("wood")) return "🪚";
-  if (s.includes("paint") || s.includes("renov")) return "🎨";
-  if (s.includes("repair") || s.includes("home")) return "🛠️";
-  if (s.includes("auto") || s.includes("car") || s.includes("bike") || s.includes("mech")) return "🚗";
-  if (s.includes("digital") || s.includes("tech") || s.includes("it")) return "💻";
-  if (s.includes("job") || s.includes("hir") || s.includes("work")) return "💼";
-  return "✨";
-}
-
 export function CategoryIcon({ slug, size = 18 }: { slug: string; size?: number }) {
-  return <span style={{ fontSize: size, lineHeight: 1 }} aria-hidden="true">{categoryEmoji(slug)}</span>;
+  return (
+    <CategoryIconBadge
+      slug={slug}
+      boxSize={Math.max(24, size + 8)}
+      iconSize={Math.max(13, size - 2)}
+    />
+  );
 }
 
 export function ListingTypePill({ type }: { type?: string | null }) {
@@ -208,22 +201,22 @@ export function Hero({
   };
 
   const fallbackCategories = [
-    { slug: "beauty-salon", en: "Home Salon, Mehndi & Makeup", ur: "ہوم سیلون، مہندی و میک اپ", icon: "💄" },
-    { slug: "home-care", en: "Maids, Cleaning & Home Help", ur: "ملازمہ، صفائی و گھریلو مدد", icon: "🧹" },
-    { slug: "tailoring", en: "Tailoring & Stitching (Darzi)", ur: "درزی و سلائی کڑھائی", icon: "🪡" },
-    { slug: "education", en: "Tutoring & Home Tuition", ur: "ٹیوشن، قرآن و تعلیم", icon: "📚" },
-    { slug: "moving-delivery", en: "Moving, Shifting & Delivery", ur: "شفٹنگ، لوڈر و ڈلیوری", icon: "🚚" },
-    { slug: "events-catering", en: "Events, Catering & Photography", ur: "ایونٹس، کیٹرنگ و فوٹوگرافی", icon: "🎉" },
-    { slug: "appliances", en: "AC, Fridge & Appliances", ur: "اے سی، فریج و اپلائنسز", icon: "❄️" },
-    { slug: "plumbing", en: "Plumbing", ur: "پلمبنگ و سینیٹری", icon: "🚿" },
-    { slug: "electrical", en: "Electrical", ur: "الیکٹریکل و یو پی ایس", icon: "⚡" },
-    { slug: "carpentry", en: "Carpentry & Furniture", ur: "کارپینٹری و فرنیچر", icon: "🪚" },
-    { slug: "painting", en: "Painting & Renovation", ur: "پینٹنگ و تزئین", icon: "🎨" },
-    { slug: "home-repairs", en: "Home Repairs & Handyman", ur: "گھریلو مرمت و ہینڈی مین", icon: "🛠️" },
-    { slug: "auto-mechanics", en: "Car & Bike Services", ur: "کار واش و مکینک سروس", icon: "🚗" },
-    { slug: "digital-tech", en: "IT, Design & Digital Help", ur: "کمپیوٹر، ڈیزائن و آئی ٹی", icon: "💻" },
-    { slug: "jobs-work", en: "Local Jobs, Staff & Gigs", ur: "مقامی ملازمتیں، ڈرائیور و گگز", icon: "💼" },
-    { slug: "other-services", en: "General Help & Other", ur: "دیگر مقامی سروسز و مدد", icon: "✨" },
+    { slug: "beauty-salon", en: "Home Salon, Mehndi & Makeup", ur: "ہوم سیلون، مہندی و میک اپ" },
+    { slug: "home-care", en: "Maids, Cleaning & Home Help", ur: "ملازمہ، صفائی و گھریلو مدد" },
+    { slug: "tailoring", en: "Tailoring & Stitching (Darzi)", ur: "درزی و سلائی کڑھائی" },
+    { slug: "education", en: "Tutoring & Home Tuition", ur: "ٹیوشن، قرآن و تعلیم" },
+    { slug: "moving-delivery", en: "Moving, Shifting & Delivery", ur: "شفٹنگ، لوڈر و ڈلیوری" },
+    { slug: "events-catering", en: "Events, Catering & Photography", ur: "ایونٹس، کیٹرنگ و فوٹوگرافی" },
+    { slug: "appliances", en: "AC, Fridge & Appliances", ur: "اے سی، فریج و اپلائنسز" },
+    { slug: "plumbing", en: "Plumbing", ur: "پلمبنگ و سینیٹری" },
+    { slug: "electrical", en: "Electrical", ur: "الیکٹریکل و یو پی ایس" },
+    { slug: "carpentry", en: "Carpentry & Furniture", ur: "کارپینٹری و فرنیچر" },
+    { slug: "painting", en: "Painting & Renovation", ur: "پینٹنگ و تزئین" },
+    { slug: "home-repairs", en: "Home Repairs & Handyman", ur: "گھریلو مرمت و ہینڈی مین" },
+    { slug: "auto-mechanics", en: "Car & Bike Services", ur: "کار واش و مکینک سروس" },
+    { slug: "digital-tech", en: "IT, Design & Digital Help", ur: "کمپیوٹر، ڈیزائن و آئی ٹی" },
+    { slug: "jobs-work", en: "Local Jobs, Staff & Gigs", ur: "مقامی ملازمتیں، ڈرائیور و گگز" },
+    { slug: "other-services", en: "General Help & Other", ur: "دیگر مقامی سروسز و مدد" },
   ];
 
   const curatedCategories =
@@ -232,14 +225,13 @@ export function Hero({
           slug: c.slug,
           en: c.name,
           ur: c.name_ur || c.name,
-          icon: categoryEmoji(c.slug),
         }))
       : fallbackCategories;
 
   const showcaseHighlights = [
     {
       slug: "beauty-salon",
-      icon: "💄",
+      image: "/icons/categories/beauty-salon.png",
       en: "Mehndi & Home Salon",
       ur: "مہندی و ہوم سیلون",
       subEn: "Bridal, party makeup & doorstep parlour",
@@ -247,7 +239,7 @@ export function Hero({
     },
     {
       slug: "tailoring",
-      icon: "🪡",
+      image: "/icons/categories/tailoring.png",
       en: "Darzi & Suit Stitching",
       ur: "درزی و سلائی",
       subEn: "Ladies & gents stitching, alterations",
@@ -255,7 +247,7 @@ export function Hero({
     },
     {
       slug: "education",
-      icon: "📚",
+      image: "/icons/categories/education.png",
       en: "Home & Quran Tuition",
       ur: "ہوم و قرآن ٹیوشن",
       subEn: "O/A-Levels, Matric/FSc, Qari & IELTS",
@@ -263,7 +255,7 @@ export function Hero({
     },
     {
       slug: "home-care",
-      icon: "🧹",
+      image: "/icons/categories/home-care.png",
       en: "Maids & Deep Cleaning",
       ur: "ملازمہ و صفائی",
       subEn: "House help, cooks, sofa & tank wash",
@@ -271,7 +263,7 @@ export function Hero({
     },
     {
       slug: "moving-delivery",
-      icon: "🚚",
+      image: "/icons/categories/moving-delivery.png",
       en: "Shifting & Suzuki Loader",
       ur: "شفٹنگ و لوڈر",
       subEn: "House shifting, Shezore, helpers & delivery",
@@ -279,7 +271,7 @@ export function Hero({
     },
     {
       slug: "events-catering",
-      icon: "🎉",
+      image: "/icons/categories/events-catering.png",
       en: "Events, Repairs & Gigs",
       ur: "ایونٹس، مرمت و گگز",
       subEn: "Daig/catering, AC, car wash, IT & more",
@@ -476,7 +468,7 @@ export function Hero({
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
                   gap: 10,
                 }}
               >
@@ -487,26 +479,51 @@ export function Hero({
                     onClick={() => onPost(item.slug)}
                     style={{
                       textAlign: "start",
-                      padding: "12px 13px",
+                      padding: "11px 12px",
                       borderRadius: "var(--r-sm)",
                       background: "var(--graphite-1)",
                       border: "1px solid var(--line)",
                       cursor: "pointer",
                       display: "flex",
-                      flexDirection: "column",
-                      gap: 4,
-                      transition: "border-color 0.15s ease, transform 0.15s ease",
+                      alignItems: "center",
+                      gap: 12,
+                      transition: "border-color 0.15s ease, transform 0.15s ease, background 0.15s ease",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: "1.2rem" }} aria-hidden="true">{item.icon}</span>
-                      <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text)" }}>
+                    <div
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 12,
+                        overflow: "hidden",
+                        background: "#141827",
+                        border: "1px solid rgba(167, 139, 250, 0.24)",
+                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.35)",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <img
+                        src={item.image}
+                        alt=""
+                        width={48}
+                        height={48}
+                        aria-hidden="true"
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          display: "block",
+                        }}
+                      />
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                      <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text)", lineHeight: 1.25 }}>
                         {locale === "ur" ? item.ur : item.en}
                       </span>
+                      <span style={{ fontSize: "0.74rem", color: "var(--text-3)", lineHeight: 1.35 }}>
+                        {locale === "ur" ? item.subUr : item.subEn}
+                      </span>
                     </div>
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-3)", lineHeight: 1.35 }}>
-                      {locale === "ur" ? item.subUr : item.subEn}
-                    </span>
                   </button>
                 ))}
               </div>
@@ -634,13 +651,13 @@ export function Hero({
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 8,
-                padding: "8px 14px",
+                gap: 9,
+                padding: "7px 14px 7px 9px",
                 borderRadius: "var(--r-sm)",
                 background: "var(--graphite-1)",
                 border: "1px solid var(--line)",
                 boxShadow: "0 2px 6px rgba(0, 0, 0, 0.4)",
-                fontSize: "0.88rem",
+                fontSize: "0.87rem",
                 color: "var(--text)",
                 whiteSpace: "nowrap",
                 cursor: "pointer",
@@ -648,7 +665,7 @@ export function Hero({
                 flexShrink: 0,
               }}
             >
-              <span>{cat.icon}</span>
+              <CategoryIconBadge slug={cat.slug} boxSize={26} iconSize={14} />
               <span style={{ fontWeight: 600 }}>{locale === "ur" ? cat.ur : cat.en}</span>
             </button>
           ))}
@@ -869,7 +886,7 @@ export function MarketplaceView({
     if (categories && categories.length > 0) {
       return categories.map((c) => ({
         value: c.slug,
-        label: locale === "ur" && c.name_ur ? `${categoryEmoji(c.slug)} ${c.name_ur}` : `${categoryEmoji(c.slug)} ${c.name}`,
+        label: locale === "ur" && c.name_ur ? c.name_ur : c.name,
       }));
     }
     const s = new Set<string>();
@@ -913,10 +930,10 @@ export function MarketplaceView({
   }, [visibleSourceJobs, selectedType, selectedCategory, selectedArea, q, CATEGORY_SLUG_MAP]);
 
   const typeTabs = [
-    { id: "all", labelEn: "All Listings", labelUr: "تمام اشتہارات" },
-    { id: "service_request", labelEn: "🙋 Help Needed (Hire)", labelUr: "🙋 مدد / سروس چاہیے" },
-    { id: "service_offer", labelEn: "✨ Services Offered", labelUr: "✨ سروس کی پیشکش" },
-    { id: "job_opportunity", labelEn: "💼 Local Jobs & Gigs", labelUr: "💼 مقامی ملازمت اور گگز" },
+    { id: "all", labelEn: "All Listings", labelUr: "تمام اشتہارات", Icon: IconGrid },
+    { id: "service_request", labelEn: "Help Needed (Hire)", labelUr: "مدد / سروس چاہیے", Icon: IconHelpCircle },
+    { id: "service_offer", labelEn: "Services Offered", labelUr: "سروس کی پیشکش", Icon: IconSparkles },
+    { id: "job_opportunity", labelEn: "Local Jobs & Gigs", labelUr: "مقامی ملازمت اور گگز", Icon: IconBriefcase },
   ];
 
   return (
@@ -965,30 +982,35 @@ export function MarketplaceView({
           <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none" }}>
             {typeTabs.map((tab) => {
               const active = selectedType === tab.id;
+              const TabIcon = tab.Icon;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setSelectedType(tab.id)}
-              style={{
-                padding: "8px 16px",
-                borderRadius: "var(--r-sm)",
-                fontSize: "0.88rem",
-                fontWeight: active ? 700 : 500,
-                background: active ? "var(--violet-600)" : "var(--graphite-1)",
-                color: active ? "#FFFFFF" : "var(--text-2)",
-                border: active ? "1px solid var(--violet-400)" : "1px solid var(--line)",
-                boxShadow: active ? "0 0 12px var(--violet-glow)" : "0 2px 4px rgba(0, 0, 0, 0.3)",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                transition: "all 0.15s ease",
-              }}
-            >
-              {locale === "ur" ? tab.labelUr : tab.labelEn}
-            </button>
-          );
-        })}
-      </div>
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: "var(--r-sm)",
+                    fontSize: "0.88rem",
+                    fontWeight: active ? 700 : 500,
+                    background: active ? "var(--violet-600)" : "var(--graphite-1)",
+                    color: active ? "#FFFFFF" : "var(--text-2)",
+                    border: active ? "1px solid var(--violet-400)" : "1px solid var(--line)",
+                    boxShadow: active ? "0 0 12px var(--violet-glow)" : "0 2px 4px rgba(0, 0, 0, 0.3)",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    transition: "all 0.15s ease",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 7,
+                  }}
+                >
+                  <TabIcon size={15} aria-hidden="true" style={{ opacity: active ? 1 : 0.85, flexShrink: 0 }} />
+                  <span>{locale === "ur" ? tab.labelUr : tab.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
 
       {/* Filter and Search Bar */}
       <div style={{ padding: "16px", background: "var(--graphite-1)", borderRadius: "var(--r-md)", border: "1px solid var(--line)", boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)", display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
@@ -1514,7 +1536,7 @@ export function JobDialog({
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                       <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--ok-text)", display: "flex", alignItems: "center", gap: 6 }}>
-                        <span>📊</span>
+                        <IconBarChart size={15} aria-hidden="true" />
                         <span>{locale === "ur" ? "مارکیٹ پرائس ریڈار" : "Market Price Radar"} ({bidStats.count} {locale === "ur" ? "کوٹیشنز" : "Quotes"})</span>
                       </span>
                       <span style={{ fontSize: "0.76rem", color: "var(--text-3)" }}>
@@ -1566,9 +1588,10 @@ export function JobDialog({
                       setChatOpen(true);
                     }}
                     className="btn btn-ghost btn-sm"
-                    style={{ fontSize: "0.78rem", padding: "4px 8px" }}
+                    style={{ fontSize: "0.78rem", padding: "4px 8px", display: "inline-flex", alignItems: "center", gap: 5 }}
                   >
-                    💬 {locale === "ur" ? "چیٹ کھولیں" : "Open In-App Chat"}
+                    <IconMessageCircle size={13} aria-hidden="true" />
+                    <span>{locale === "ur" ? "چیٹ کھولیں" : "Open In-App Chat"}</span>
                   </button>
                 </div>
 
@@ -1582,33 +1605,37 @@ export function JobDialog({
                       type="button"
                       onClick={() => setBidSort("lowest")}
                       className={`btn btn-sm ${bidSort === "lowest" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ padding: "3px 8px", fontSize: "0.76rem", fontWeight: 700 }}
+                      style={{ padding: "3px 8px", fontSize: "0.76rem", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
-                      💰 {locale === "ur" ? "سب سے کم ریٹ" : "Lowest Price"}
+                      <IconBanknote size={13} aria-hidden="true" />
+                      <span>{locale === "ur" ? "سب سے کم ریٹ" : "Lowest Price"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidSort("fastest")}
                       className={`btn btn-sm ${bidSort === "fastest" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ padding: "3px 8px", fontSize: "0.76rem" }}
+                      style={{ padding: "3px 8px", fontSize: "0.76rem", display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
-                      ⚡ {locale === "ur" ? "جلد آمد (ETA)" : "Fastest Arrival"}
+                      <IconZap size={13} aria-hidden="true" />
+                      <span>{locale === "ur" ? "جلد آمد (ETA)" : "Fastest Arrival"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidSort("rating")}
                       className={`btn btn-sm ${bidSort === "rating" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ padding: "3px 8px", fontSize: "0.76rem" }}
+                      style={{ padding: "3px 8px", fontSize: "0.76rem", display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
-                      ⭐ {locale === "ur" ? "اعلی ریٹنگ" : "Top Rated"}
+                      <IconStar size={12} aria-hidden="true" />
+                      <span>{locale === "ur" ? "اعلی ریٹنگ" : "Top Rated"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidSort("newest")}
                       className={`btn btn-sm ${bidSort === "newest" ? "btn-primary" : "btn-secondary"}`}
-                      style={{ padding: "3px 8px", fontSize: "0.76rem" }}
+                      style={{ padding: "3px 8px", fontSize: "0.76rem", display: "inline-flex", alignItems: "center", gap: 4 }}
                     >
-                      🕒 {locale === "ur" ? "تازہ ترین" : "Newest"}
+                      <IconClock size={13} aria-hidden="true" />
+                      <span>{locale === "ur" ? "تازہ ترین" : "Newest"}</span>
                     </button>
                   </div>
                 )}
@@ -1628,7 +1655,7 @@ export function JobDialog({
                     }}
                   >
                     <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--violet-soft)", color: "var(--violet-400)", display: "grid", placeItems: "center", margin: "0 auto 10px" }}>
-                      📡
+                      <IconRadio size={18} aria-hidden="true" />
                     </div>
                     <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--text)", marginBottom: 4 }}>
                       {locale === "ur" ? "ریٹس اور پیشکشوں کا انتظار ہے..." : "Waiting for quotes..."}
@@ -1648,8 +1675,10 @@ export function JobDialog({
                         setChatOpen(true);
                       }}
                       className="btn btn-secondary btn-sm"
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                     >
-                      💬 {locale === "ur" ? "پرائیویٹ انکوائری چیٹ چیک کریں" : "Check Private Inquiries"}
+                      <IconMessageCircle size={14} aria-hidden="true" />
+                      <span>{locale === "ur" ? "پرائیویٹ انکوائری چیٹ چیک کریں" : "Check Private Inquiries"}</span>
                     </button>
                   </div>
                 ) : (
@@ -1744,7 +1773,7 @@ export function JobDialog({
                             className="btn btn-secondary btn-sm"
                             style={{ flex: "1 1 140px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}
                           >
-                            <span>💬</span>
+                            <IconMessageCircle size={14} aria-hidden="true" />
                             <span>
                               {locale === "ur" ? "پرائیویٹ چیٹ" : "Private Chat"}
                               {unreadCounts[b.worker_id] ? ` (${unreadCounts[b.worker_id]} new)` : ""}
@@ -1793,9 +1822,10 @@ export function JobDialog({
                     setChatOpen(true);
                   }}
                   className="btn btn-ghost btn-sm"
-                  style={{ fontSize: "0.78rem" }}
+                  style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 5 }}
                 >
-                  💬 {locale === "ur" ? "پہلے سوال پوچھیں" : "Chat with Customer"}
+                  <IconMessageCircle size={13} aria-hidden="true" />
+                  <span>{locale === "ur" ? "پہلے سوال پوچھیں" : "Chat with Customer"}</span>
                 </button>
               </div>
 
@@ -1824,7 +1854,7 @@ export function JobDialog({
                       }}
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontSize: "1.2rem" }}>📊</span>
+                        <IconBarChart size={16} style={{ color: "var(--violet-300)", flexShrink: 0 }} aria-hidden="true" />
                         <div>
                           <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--violet-300)" }}>
                             {locale === "ur" ? "گمنام مارکیٹ اشارہ" : "Anonymous Market Signal"}
@@ -1856,7 +1886,7 @@ export function JobDialog({
                         marginBottom: 12,
                       }}
                     >
-                      <span>⚡</span>
+                      <IconZap size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
                       <span>
                         {locale === "ur"
                           ? "اس درخواست پر ابھی تک کوئی ریٹ نہیں آیا۔ پہلا ریٹ بھیجیں!"
@@ -1977,8 +2007,10 @@ export function JobDialog({
                         setChatOpen(true);
                       }}
                       className="btn btn-secondary"
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                     >
-                      <span>💬 {locale === "ur" ? "پرائیویٹ چیٹ کریں" : "Chat Privately"}</span>
+                      <IconMessageCircle size={15} aria-hidden="true" />
+                      <span>{locale === "ur" ? "پرائیویٹ چیٹ کریں" : "Chat Privately"}</span>
                     </button>
                   </div>
                 </form>
@@ -2008,11 +2040,14 @@ export function JobDialog({
                     setChatOpen(true);
                   }}
                   className="btn btn-ghost btn-sm"
-                  style={{ fontSize: "0.78rem" }}
+                  style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: 5 }}
                 >
-                  {locale === "ur"
-                    ? (user ? "💬 لائیو چیٹ کھولیں" : "💬 چیٹ کے لیے سائن ان کریں")
-                    : (user ? "💬 Open Live Chat" : "💬 Sign in to Chat")}
+                  <IconMessageCircle size={13} aria-hidden="true" />
+                  <span>
+                    {locale === "ur"
+                      ? (user ? "لائیو چیٹ کھولیں" : "چیٹ کے لیے سائن ان کریں")
+                      : (user ? "Open Live Chat" : "Sign in to Chat")}
+                  </span>
                 </button>
               </div>
 

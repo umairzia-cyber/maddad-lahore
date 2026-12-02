@@ -22,6 +22,9 @@ import {
   IconUser,
   IconWrench,
   IconZap,
+  IconMessageCircle,
+  IconWhatsApp,
+  IconKey,
 } from "../icons";
 import {
   acceptBidAction,
@@ -332,7 +335,7 @@ export function CustomerDashboardView({
                             className="btn btn-secondary btn-sm"
                             style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                           >
-                            <span>💬</span>
+                            <IconMessageCircle size={14} aria-hidden="true" />
                             <span>{locale === "ur" ? "لائیو آکشن اور چیٹ" : "Live Quotes & Chat"}</span>
                           </button>
 
@@ -419,8 +422,9 @@ export function CustomerDashboardView({
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--emerald-400)", fontWeight: 800 }}>
-                          📞 {locale === "ur" ? "براہ راست رابطہ:" : "Direct Provider Contact:"}
+                        <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--emerald-400)", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                          <IconPhone size={12} aria-hidden="true" />
+                          <span>{locale === "ur" ? "براہ راست رابطہ:" : "Direct Provider Contact:"}</span>
                         </div>
                         <div style={{ fontSize: "1.1rem", fontWeight: 800, marginTop: 4 }}>
                           {booking.worker_name || "Service Provider"}
@@ -457,7 +461,7 @@ export function CustomerDashboardView({
                                   fontSize: "0.82rem",
                                 }}
                               >
-                                <span>🟢</span>
+                                <IconWhatsApp size={14} aria-hidden="true" />
                                 <span>WhatsApp ({booking.worker_phone})</span>
                               </a>
                             </div>
@@ -480,7 +484,7 @@ export function CustomerDashboardView({
                                 fontSize: "0.82rem",
                               }}
                             >
-                              <span>🟢</span>
+                              <IconWhatsApp size={14} aria-hidden="true" />
                               <span>{locale === "ur" ? "واٹس ایپ و رابطہ" : "WhatsApp & Contact"}</span>
                             </Link>
                           </div>
@@ -489,8 +493,9 @@ export function CustomerDashboardView({
 
                       {booking.completion_code ? (
                         <div>
-                          <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--violet-300)", fontWeight: 800 }}>
-                            🔑 {locale === "ur" ? "آپ کا تصدیقی تکمیل کوڈ:" : "Your Completion Code:"}
+                          <div style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "var(--violet-300)", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                            <IconKey size={13} aria-hidden="true" />
+                            <span>{locale === "ur" ? "آپ کا تصدیقی تکمیل کوڈ:" : "Your Completion Code:"}</span>
                           </div>
                           <div style={{ marginTop: 4 }}>
                             <span
@@ -955,7 +960,7 @@ export function WorkerDashboardView({
                           </div>
                         </div>
                         <Link href={`/jobs/${bid.job_id}`} className="btn btn-primary btn-sm">
-                          <span>🟢</span>
+                          <IconWhatsApp size={14} aria-hidden="true" />
                           <span>{locale === "ur" ? "پتہ و واٹس ایپ دیکھیں" : "View Address & WhatsApp"}</span>
                           <IconArrowRight size={14} />
                         </Link>

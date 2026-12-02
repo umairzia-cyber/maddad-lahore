@@ -13,6 +13,10 @@ import {
   IconWrench,
   IconChevronLeft,
   IconChevronRight,
+  IconClipboard,
+  IconMessageCircle,
+  IconWhatsApp,
+  CategoryIconBadge,
 } from "../icons";
 import { pkr } from "./shared";
 import { useI18n } from "./I18nContext";
@@ -122,23 +126,23 @@ export function TechnicianRateCards({
   };
 
   const categoriesTab = [
-    { slug: "all", nameEn: "All Categories", nameUr: "تمام کیٹیگریز", icon: "🌐" },
-    { slug: "beauty-salon", nameEn: "Home Salon & Mehndi", nameUr: "ہوم سیلون و مہندی", icon: "💄" },
-    { slug: "home-care", nameEn: "Maids & Cleaning", nameUr: "ملازمہ و صفائی", icon: "🧹" },
-    { slug: "tailoring", nameEn: "Tailoring (Darzi)", nameUr: "درزی و سلائی", icon: "🪡" },
-    { slug: "education", nameEn: "Tutoring & Tuition", nameUr: "ٹیوشن و تعلیم", icon: "📚" },
-    { slug: "moving-delivery", nameEn: "Moving & Shifting", nameUr: "شفٹنگ و لوڈر", icon: "🚚" },
-    { slug: "events-catering", nameEn: "Events & Catering", nameUr: "ایونٹس و کیٹرنگ", icon: "🎉" },
-    { slug: "appliances", nameEn: "AC & Appliances", nameUr: "اے سی و اپلائنسز", icon: "❄️" },
-    { slug: "plumbing", nameEn: "Plumbing", nameUr: "پلمبنگ", icon: "🚿" },
-    { slug: "electrical", nameEn: "Electrical", nameUr: "الیکٹریکل", icon: "⚡" },
-    { slug: "carpentry", nameEn: "Carpentry & Furniture", nameUr: "کارپینٹری و فرنیچر", icon: "🪚" },
-    { slug: "painting", nameEn: "Painting & Renovation", nameUr: "پینٹنگ و تزئین", icon: "🎨" },
-    { slug: "home-repairs", nameEn: "Home Repairs", nameUr: "گھریلو مرمت", icon: "🛠️" },
-    { slug: "auto-mechanics", nameEn: "Car & Bike Services", nameUr: "کار و بائیک سروس", icon: "🚗" },
-    { slug: "digital-tech", nameEn: "IT & Digital Help", nameUr: "کمپیوٹر و آئی ٹی", icon: "💻" },
-    { slug: "jobs-work", nameEn: "Local Jobs & Gigs", nameUr: "مقامی ملازمتیں و گگز", icon: "💼" },
-    { slug: "other-services", nameEn: "General Help & Other", nameUr: "دیگر سروسز", icon: "✨" },
+    { slug: "all", nameEn: "All Categories", nameUr: "تمام کیٹیگریز" },
+    { slug: "beauty-salon", nameEn: "Home Salon & Mehndi", nameUr: "ہوم سیلون و مہندی" },
+    { slug: "home-care", nameEn: "Maids & Cleaning", nameUr: "ملازمہ و صفائی" },
+    { slug: "tailoring", nameEn: "Tailoring (Darzi)", nameUr: "درزی و سلائی" },
+    { slug: "education", nameEn: "Tutoring & Tuition", nameUr: "ٹیوشن و تعلیم" },
+    { slug: "moving-delivery", nameEn: "Moving & Shifting", nameUr: "شفٹنگ و لوڈر" },
+    { slug: "events-catering", nameEn: "Events & Catering", nameUr: "ایونٹس و کیٹرنگ" },
+    { slug: "appliances", nameEn: "AC & Appliances", nameUr: "اے سی و اپلائنسز" },
+    { slug: "plumbing", nameEn: "Plumbing", nameUr: "پلمبنگ" },
+    { slug: "electrical", nameEn: "Electrical", nameUr: "الیکٹریکل" },
+    { slug: "carpentry", nameEn: "Carpentry & Furniture", nameUr: "کارپینٹری و فرنیچر" },
+    { slug: "painting", nameEn: "Painting & Renovation", nameUr: "پینٹنگ و تزئین" },
+    { slug: "home-repairs", nameEn: "Home Repairs", nameUr: "گھریلو مرمت" },
+    { slug: "auto-mechanics", nameEn: "Car & Bike Services", nameUr: "کار و بائیک سروس" },
+    { slug: "digital-tech", nameEn: "IT & Digital Help", nameUr: "کمپیوٹر و آئی ٹی" },
+    { slug: "jobs-work", nameEn: "Local Jobs & Gigs", nameUr: "مقامی ملازمتیں و گگز" },
+    { slug: "other-services", nameEn: "General Help & Other", nameUr: "دیگر سروسز" },
   ];
 
   const filteredProviders = useMemo(() => {
@@ -184,7 +188,7 @@ export function TechnicianRateCards({
       >
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <span style={{ fontSize: "1.3rem" }}>📋</span>
+            <IconClipboard size={16} style={{ color: "var(--emerald-400)" }} aria-hidden="true" />
             <span style={{ fontSize: "0.8rem", textTransform: "uppercase", fontWeight: 800, color: "var(--emerald-400)", letterSpacing: "0.08em" }}>
               {locale === "ur" ? "مقامی سروس فراہم کنندگان اور فکس ریٹس" : "Local Providers & Standard Rate Cards"}
             </span>
@@ -348,7 +352,7 @@ export function TechnicianRateCards({
                   flexShrink: 0,
                 }}
               >
-                <span>{cat.icon}</span>
+                <CategoryIconBadge slug={cat.slug} boxSize={22} iconSize={13} active={active} />
                 <span>{locale === "ur" ? cat.nameUr : cat.nameEn}</span>
               </button>
             );
@@ -393,7 +397,7 @@ export function TechnicianRateCards({
                 fontSize: "0.88rem",
               }}
             >
-              <option value="all">📍 {locale === "ur" ? "تمام لاہور (All Areas)" : "All Lahore Areas"}</option>
+              <option value="all">{locale === "ur" ? "تمام لاہور (All Areas)" : "All Lahore Areas"}</option>
               {areas.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -425,7 +429,7 @@ export function TechnicianRateCards({
               onChange={(e) => setFemaleOnlyFilter(e.target.checked)}
               style={{ cursor: "pointer" }}
             />
-            <span>👩‍🦰 {locale === "ur" ? "صرف خواتین کاریگر (Female Only)" : "Female Providers Only"}</span>
+            <span>{locale === "ur" ? "صرف خواتین کاریگر (Female Only)" : "Female Providers Only"}</span>
           </label>
         </div>
       </div>
@@ -441,7 +445,9 @@ export function TechnicianRateCards({
             border: "1px dashed var(--line-strong)",
           }}
         >
-          <div style={{ fontSize: "2.4rem", marginBottom: 10 }}>📋</div>
+          <div style={{ width: 48, height: 48, borderRadius: 12, background: "var(--violet-soft)", border: "1px solid var(--violet-line)", color: "var(--violet-400)", display: "inline-grid", placeItems: "center", marginBottom: 12 }}>
+            <IconClipboard size={22} aria-hidden="true" />
+          </div>
           <h3 style={{ margin: "0 0 8px", fontSize: "1.15rem", fontWeight: 700, color: "var(--text)" }}>
             {locale === "ur"
               ? "اس علاقے میں ابھی تک کسی نے اپنا ریٹ کارڈ پوسٹ نہیں کیا"
@@ -537,7 +543,7 @@ export function TechnicianRateCards({
                               borderRadius: "var(--r-pill)",
                             }}
                           >
-                            👩‍🦰 Female Provider
+                            Female Provider
                           </span>
                         )}
                       </div>
@@ -687,9 +693,9 @@ export function TechnicianRateCards({
                     type="button"
                     onClick={() => onOpenChatWithProvider(provider)}
                     className="btn btn-secondary btn-sm"
-                    style={{ flex: 1, minWidth: 120, justifyContent: "center", fontSize: "0.8rem" }}
+                    style={{ flex: 1, minWidth: 120, justifyContent: "center", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: 6 }}
                   >
-                    <span>💬</span>
+                    <IconMessageCircle size={14} aria-hidden="true" />
                     <span>{locale === "ur" ? "پرائیویٹ چیٹ" : "Private Chat"}</span>
                   </button>
 
@@ -712,7 +718,7 @@ export function TechnicianRateCards({
                       gap: 6,
                     }}
                   >
-                    <span>🟢</span>
+                    <IconWhatsApp size={14} aria-hidden="true" />
                     <span>WhatsApp</span>
                   </a>
                 </div>

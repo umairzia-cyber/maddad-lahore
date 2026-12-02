@@ -8,6 +8,7 @@ import {
   IconZap,
   IconMapPin,
   IconInfo,
+  CategoryIconBadge,
 } from "../icons";
 import {
   AppUser,
@@ -16,7 +17,6 @@ import {
   CategoryOption,
 } from "./types";
 import { saveWorkerAction } from "@/app/actions";
-import { categoryEmoji } from "./Marketplace";
 import { useI18n } from "./I18nContext";
 
 interface WorkerProfileViewProps {
@@ -333,23 +333,7 @@ export function WorkerProfileView({
                     textAlign: "left",
                   }}
                 >
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 8,
-                      background: "var(--graphite-2)",
-                      border: "1px solid var(--line)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "1.1rem",
-                      flexShrink: 0,
-                    }}
-                    aria-hidden="true"
-                  >
-                    {categoryEmoji(cat.slug)}
-                  </div>
+                  <CategoryIconBadge slug={cat.slug} boxSize={34} iconSize={17} />
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--text-1)" }}>
                       {cat.name}

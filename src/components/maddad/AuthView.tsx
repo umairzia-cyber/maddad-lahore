@@ -12,6 +12,7 @@ import {
   IconWrench,
   IconZap,
   IconMapPin,
+  IconWhatsApp,
 } from "../icons";
 import { AppUser } from "./types";
 import {
@@ -597,7 +598,10 @@ export function AuthView({
             >
               {channel === "whatsapp" ? (
                 <div>
-                  💬 A 6-digit verification code was sent to your <strong>WhatsApp</strong> at <strong>{phone}</strong>.
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, verticalAlign: "middle" }}>
+                    <IconWhatsApp size={15} aria-hidden="true" />
+                    <span>A 6-digit verification code was sent to your <strong>WhatsApp</strong> at <strong>{phone}</strong>.</span>
+                  </span>
                   <div style={{ fontSize: "0.8rem", marginTop: 4, opacity: 0.9 }}>
                     واٹس ایپ پر 6 ہندسوں کا تصدیقی کوڈ بھیج دیا گیا ہے۔
                   </div>
@@ -683,7 +687,8 @@ export function AuthView({
                   transition: "all 0.15s ease",
                 }}
               >
-                <span>💬 Open WhatsApp App / واٹس ایپ ایپ کھولیں</span>
+                <IconWhatsApp size={15} aria-hidden="true" />
+                <span>Open WhatsApp App / واٹس ایپ ایپ کھولیں</span>
               </a>
             )}
 
@@ -857,7 +862,7 @@ export function AuthView({
                     transition: "all 0.15s ease",
                   }}
                 >
-                  <span style={{ fontSize: "1.1rem" }}>💬</span>
+                  <IconWhatsApp size={16} aria-hidden="true" />
                   <span>WhatsApp</span>
                   <span style={{ fontSize: "0.68rem", background: "#25D366", color: "#000", padding: "1px 5px", borderRadius: 4, fontWeight: 800 }}>فوری</span>
                 </button>
@@ -1181,7 +1186,7 @@ export function AuthView({
                     transition: "all 0.15s ease",
                   }}
                 >
-                  <span style={{ fontSize: "1.1rem" }}>💬</span>
+                  <IconWhatsApp size={16} aria-hidden="true" />
                   <span>WhatsApp</span>
                   <span style={{ fontSize: "0.68rem", background: "#25D366", color: "#000", padding: "1px 5px", borderRadius: 4, fontWeight: 800 }}>فوری</span>
                 </button>
