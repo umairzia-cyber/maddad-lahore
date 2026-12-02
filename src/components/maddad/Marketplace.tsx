@@ -542,7 +542,7 @@ export function Hero({
               <div
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
-                style={{ overflow: "hidden", width: "100%" }}
+                style={{ overflow: "hidden", width: "100%", paddingBlock: 3, marginBlock: -3 }}
               >
                 <div
                   dir="ltr"
@@ -557,7 +557,7 @@ export function Hero({
                       key={pageIdx}
                       dir={locale === "ur" ? "rtl" : "ltr"}
                       className="hero-cat-grid"
-                      style={{ flex: "0 0 100%", width: "100%" }}
+                      style={{ flex: "0 0 100%", width: "100%", paddingInline: 1, boxSizing: "border-box" }}
                     >
                       {group.map((item) => (
                         <button
