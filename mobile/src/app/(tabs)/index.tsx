@@ -901,7 +901,8 @@ export default function ExploreScreen() {
                         pathname: "/(tabs)/post",
                         params: {
                           type: emptyMeta.postType,
-                          ...(selectedCategory !== "all" ? { category: selectedCategory } : {}),
+                          category: selectedCategory !== "all" ? selectedCategory : "",
+                          nonce: String(Date.now()),
                         },
                       });
                     }
@@ -915,7 +916,8 @@ export default function ExploreScreen() {
                         pathname: "/(tabs)/post",
                         params: {
                           type: "service_offer",
-                          ...(selectedCategory !== "all" ? { category: selectedCategory } : {}),
+                          category: selectedCategory !== "all" ? selectedCategory : "",
+                          nonce: String(Date.now()),
                         },
                       });
                     }}

@@ -166,7 +166,7 @@ export default function PostRequestScreen() {
   const [listingType, setListingType] = useState<ListingType>(initialType);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [categoryId, setCategoryId] = useState<number>(categories[0]?.id ?? 9);
+  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [userPickedCat, setUserPickedCat] = useState(false);
   const [autoDetected, setAutoDetected] = useState<DetectedCategoryResult | null>(null);
   const [areaId, setAreaId] = useState<number>(userLocation?.areaId ?? areas[0]?.id ?? 1);
@@ -288,7 +288,7 @@ export default function PostRequestScreen() {
     setAutoDetected(null);
     setUserPickedCat(false);
     setUserPickedUrgency(false);
-    if (categories[0]?.id) setCategoryId(categories[0].id);
+    setCategoryId(null);
     setError(null);
     showToast("Draft cleared.", "info");
   };
@@ -335,9 +335,10 @@ export default function PostRequestScreen() {
         setStep(1);
       }
     } else if (params.category === "" && !title.trim() && !description.trim()) {
-      // Fresh "Post a Request" tap with no category filter -> reset to default category
-      setCategoryId(categories[0].id);
+      // Fresh "Post a Request" tap with no category filter -> leave category unselected
+      setCategoryId(null);
       setUserPickedCat(false);
+      setAutoDetected(null);
       setStep(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -379,6 +380,7 @@ export default function PostRequestScreen() {
       }
     } else {
       setAutoDetected(null);
+      if (!userPickedCat) setCategoryId(null);
     }
   }, [title, description, userPickedCat, userPickedUrgency, categories, listingType]);
 
@@ -438,6 +440,10 @@ export default function PostRequestScreen() {
       setError("Do not include phone numbers in the description — contact unlocks safely after connecting.");
       return false;
     }
+    if (categoryId === null || !categories.some((c) => c.id === categoryId)) {
+      setError("Please select a category so nearby Lahore pros can find your request.");
+      return false;
+    }
     return true;
   };
 
@@ -463,6 +469,11 @@ export default function PostRequestScreen() {
 
   const handlePublish = async () => {
     setError(null);
+    if (categoryId === null || !categories.some((c) => c.id === categoryId)) {
+      setStep(1);
+      setError("Please select a category so nearby Lahore pros can find your request.");
+      return;
+    }
     if (!user) {
       showToast(
         isOffer
@@ -537,6 +548,9 @@ export default function PostRequestScreen() {
       setBudgetMax("");
       setPhotos([]);
       setLandmark("");
+      setCategoryId(null);
+      setUserPickedCat(false);
+      setAutoDetected(null);
       showToast("Published live to Lahore!");
       router.push(`/job/${res.jobId}`);
     } catch (e: any) {
@@ -546,8 +560,8 @@ export default function PostRequestScreen() {
     }
   };
 
-  const selectedCat = categories.find((c) => c.id === categoryId) || categories[0];
-  const catVisual = getCategoryVisual(selectedCat?.slug || "");
+  const selectedCat = categoryId !== null ? categories.find((c) => c.id === categoryId) || null : null;
+  const catVisual = selectedCat ? getCategoryVisual(selectedCat.slug) : null;
   const selectedArea = areas.find((a) => a.id === areaId) || areas[0];
 
   const filteredCategories = useMemo(() => {
@@ -572,7 +586,7 @@ export default function PostRequestScreen() {
   const showFemaleToggle =
     isOffer ||
     isGig ||
-    [7, 9, 10, 11].includes(categoryId) ||
+    (categoryId !== null && [7, 9, 10, 11].includes(categoryId)) ||
     Boolean(autoDetected?.femaleProviderSuggested) ||
     femaleOnly;
 
@@ -869,9 +883,9 @@ export default function PostRequestScreen() {
                   gap: 12,
                   padding: 12,
                   borderRadius: RADII.sm + 2,
-                  backgroundColor: colors.primarySoft,
+                  backgroundColor: selectedCat ? colors.primarySoft : colors.surfaceSubtle,
                   borderWidth: 1,
-                  borderColor: colors.primaryBorder,
+                  borderColor: selectedCat ? colors.primaryBorder : colors.border,
                 }}
               >
                 <View
@@ -879,22 +893,40 @@ export default function PostRequestScreen() {
                     width: 42,
                     height: 42,
                     borderRadius: 12,
-                    backgroundColor: isDark ? catVisual.bgDark : catVisual.bgLight,
+                    backgroundColor: catVisual
+                      ? isDark
+                        ? catVisual.bgDark
+                        : catVisual.bgLight
+                      : colors.primarySoft,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons name={catVisual.icon as keyof typeof Ionicons.glyphMap} size={20} color={catVisual.color} />
+                  <Ionicons
+                    name={(catVisual?.icon || "apps-outline") as keyof typeof Ionicons.glyphMap}
+                    size={20}
+                    color={catVisual?.color || colors.primary}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14.5 }}>
-                    {selectedCat?.name || "Select Category"}
+                  <Text
+                    style={{
+                      color: selectedCat ? colors.text : colors.textSecondary,
+                      fontWeight: "800",
+                      fontSize: 14.5,
+                    }}
+                  >
+                    {selectedCat?.name || "Select a Category"}
                   </Text>
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                    Tap to search or choose from {categories.length || 16} categories
+                    {selectedCat
+                      ? `Tap to search or choose from ${categories.length || 16} categories`
+                      : `Choose from ${categories.length || 16} services — or type above to auto-match`}
                   </Text>
                 </View>
-                <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13 }}>Change</Text>
+                <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13 }}>
+                  {selectedCat ? "Change" : "Choose"}
+                </Text>
               </Pressable>
             </Card>
 
@@ -1367,12 +1399,20 @@ export default function PostRequestScreen() {
                     width: 34,
                     height: 34,
                     borderRadius: 10,
-                    backgroundColor: isDark ? catVisual.bgDark : catVisual.bgLight,
+                    backgroundColor: catVisual
+                      ? isDark
+                        ? catVisual.bgDark
+                        : catVisual.bgLight
+                      : colors.primarySoft,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Ionicons name={catVisual.icon as keyof typeof Ionicons.glyphMap} size={17} color={catVisual.color} />
+                  <Ionicons
+                    name={(catVisual?.icon || "apps-outline") as keyof typeof Ionicons.glyphMap}
+                    size={17}
+                    color={catVisual?.color || colors.primary}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: isOffer ? colors.ok : colors.primary, fontWeight: "800", fontSize: 12 }}>

@@ -85,7 +85,7 @@ export function PostJobView({
   const [listingType, setListingType] = useState<ListingType>("service_request");
   const [title, setTitle] = useState<string>("");
   const [description, setDescription] = useState<string>("");
-  const [categoryId, setCategoryId] = useState<string>(categories[0]?.id ? String(categories[0].id) : "9");
+  const [categoryId, setCategoryId] = useState<string>("");
   const [categoryQuery, setCategoryQuery] = useState<string>("");
   const [userPickedCategory, setUserPickedCategory] = useState<boolean>(Boolean(initialCategory));
   const [autoDetected, setAutoDetected] = useState<DetectedCategoryResult | null>(null);
@@ -456,12 +456,20 @@ export function PostJobView({
   ]);
 
   useEffect(() => {
-    if (!initialCategory) return;
+    if (!initialCategory) {
+      if (!title.trim() && !description.trim()) {
+        setCategoryId("");
+        setUserPickedCategory(false);
+        setAutoDetected(null);
+      }
+      return;
+    }
     const match = categories.find((c) => c.slug.toLowerCase().includes(initialCategory.toLowerCase()));
     if (match) {
       setCategoryId(String(match.id));
       setUserPickedCategory(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCategory, categories]);
 
   // Describe-first live inference: category, urgency, and female-provider suggestion
@@ -482,6 +490,7 @@ export function PostJobView({
       }
     } else {
       setAutoDetected(null);
+      if (!userPickedCategory) setCategoryId("");
     }
   }, [title, description, userPickedCategory, userPickedUrgency, categories]);
 
@@ -533,6 +542,7 @@ export function PostJobView({
     setBudgetMin("");
     setBudgetMax("");
     setUrgency("asap");
+    setCategoryId("");
     setUserPickedCategory(false);
     setUserPickedUrgency(false);
     setScheduleDate(tomorrowDateString());
@@ -565,6 +575,12 @@ export function PostJobView({
         locale === "ur"
           ? "تفصیل میں فون نمبر مت لکھیں — یہ صرف بکنگ کے بعد ظاہر ہوگا۔"
           : "Do not include phone numbers in the public description — contact unlocks only when you hire.";
+    }
+    if (!categoryId || !categories.some((c) => String(c.id) === categoryId)) {
+      errs.category =
+        locale === "ur"
+          ? "براہ کرم کیٹیگری منتخب کریں تاکہ قریبی کاریگر آپ کی درخواست دیکھ سکیں۔"
+          : "Please select a category so nearby Lahore pros can find your request.";
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -1102,16 +1118,28 @@ export function PostJobView({
                 id="post-category"
                 value={categoryId}
                 onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setUserPickedCategory(true);
+                  const val = e.target.value;
+                  setCategoryId(val);
+                  setUserPickedCategory(Boolean(val));
+                  if (val && errors.category) {
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.category;
+                      return next;
+                    });
+                  }
                 }}
               >
+                <option value="">
+                  {locale === "ur" ? "کیٹیگری منتخب کریں..." : "Select a category..."}
+                </option>
                 {(filteredCategories.length > 0 ? filteredCategories : categories).map((c) => (
                   <option key={c.id} value={c.id}>
                     {locale === "ur" && c.name_ur ? `${c.name_ur} (${c.name})` : `${c.name}${c.name_ur ? ` — ${c.name_ur}` : ""}`}
                   </option>
                 ))}
               </select>
+              {errors.category && <div className="field-err">{errors.category}</div>}
               {autoDetected && String(autoDetected.categoryId) !== categoryId && (
                 <button
                   type="button"

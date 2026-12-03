@@ -160,7 +160,12 @@ export default function PublicProviderScreen() {
           <Button
             label="Post a Request in Lahore"
             icon="add-circle-outline"
-            onPress={() => router.push("/(tabs)/post")}
+            onPress={() =>
+              router.push({
+                pathname: "/(tabs)/post",
+                params: { category: "", type: "service_request", nonce: String(Date.now()) },
+              })
+            }
             style={{ width: "100%", marginTop: 4 }}
           />
         </Card>

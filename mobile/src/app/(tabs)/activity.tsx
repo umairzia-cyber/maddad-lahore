@@ -366,7 +366,12 @@ export default function ActivityScreen() {
                 title="You haven't posted any requests yet"
                 body="Post anything you need in Lahore and compare private quotes from nearby providers."
                 actionLabel="Post a Request"
-                onAction={() => router.push("/(tabs)/post")}
+                onAction={() =>
+                  router.push({
+                    pathname: "/(tabs)/post",
+                    params: { category: "", type: "service_request", nonce: String(Date.now()) },
+                  })
+                }
               />
             )
           }
