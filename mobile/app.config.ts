@@ -2,7 +2,7 @@ import type { ExpoConfig, ConfigContext } from "expo/config";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: "Madadgaar Lahore",
+  name: "Madadgaar",
   slug: "madadgaar-lahore",
   owner: "madad-corp",
   scheme: "madadgaar",
@@ -34,6 +34,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: "pk.madadgaar.lahore",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
+      backgroundImage: "./assets/adaptive-icon-bg.png",
       backgroundColor: "#4C1D95",
     },
     permissions: [

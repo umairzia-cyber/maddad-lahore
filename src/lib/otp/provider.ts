@@ -14,31 +14,70 @@ const PROVIDER_TIMEOUT_MS = 5000;
 /**
  * Meta WhatsApp Cloud API Provider.
  * Activated when WHATSAPP_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID are configured in environment.
+ *
+ * When WHATSAPP_OTP_TEMPLATE_NAME is set (recommended for Meta Cloud API outbound OTP),
+ * sends an approved Authentication template (`type: "template"`). Otherwise falls back to
+ * free-form `type: "text"` (which Meta only delivers inside an active 24h conversation window).
  */
 export class WhatsAppCloudProvider implements OtpProvider {
   readonly name = "whatsapp_cloud";
-  constructor(private token: string, private phoneNumberId: string) {}
+  constructor(
+    private token: string,
+    private phoneNumberId: string,
+    private templateName?: string,
+    private templateLang = "en_US",
+    private templateHasCopyButton = true,
+  ) {}
 
   async send(phoneE164: string, code: string, channel: OtpChannel = "whatsapp"): Promise<{ devCode?: string; channel: OtpChannel }> {
     const cleanPhone = phoneE164.replace(/\D/g, "");
-    try {
-      const res = await fetch(`https://graph.facebook.com/v19.0/${this.phoneNumberId}/messages`, {
-        method: "POST",
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-        headers: {
-          Authorization: `Bearer ${this.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+    const payload = this.templateName
+      ? {
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: cleanPhone,
+          type: "template",
+          template: {
+            name: this.templateName,
+            language: { code: this.templateLang },
+            components: [
+              {
+                type: "body",
+                parameters: [{ type: "text", text: code }],
+              },
+              ...(this.templateHasCopyButton
+                ? [
+                    {
+                      type: "button",
+                      sub_type: "url",
+                      index: "0",
+                      parameters: [{ type: "text", text: code }],
+                    },
+                  ]
+                : []),
+            ],
+          },
+        }
+      : {
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: cleanPhone,
           type: "text",
           text: {
             preview_url: false,
-            body: `مددگار تصدیقی کوڈ (Maddadgaar Code): ${code}\n\nیہ کوڈ کسی کو نہ بتائیں۔ Valid for 5 minutes.`,
+            body: `مددگار تصدیقی کوڈ (Madadgaar Code): ${code}\n\nیہ کوڈ کسی کو نہ بتائیں۔ Valid for 5 minutes.`,
           },
-        }),
+        };
+
+    try {
+      const res = await fetch(`https://graph.facebook.com/v21.0/${this.phoneNumberId}/messages`, {
+        method: "POST",
+        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -167,7 +206,15 @@ export function getOtpProvider(): OtpProvider | null {
   const configured: OtpProvider[] = [];
 
   if (env.WHATSAPP_API_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID) {
-    configured.push(new WhatsAppCloudProvider(env.WHATSAPP_API_TOKEN, env.WHATSAPP_PHONE_NUMBER_ID));
+    configured.push(
+      new WhatsAppCloudProvider(
+        env.WHATSAPP_API_TOKEN,
+        env.WHATSAPP_PHONE_NUMBER_ID,
+        env.WHATSAPP_OTP_TEMPLATE_NAME?.trim() || undefined,
+        env.WHATSAPP_OTP_TEMPLATE_LANG?.trim() || "en_US",
+        env.WHATSAPP_OTP_TEMPLATE_HAS_BUTTON !== "false",
+      ),
+    );
   }
   if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN) {
     configured.push(
