@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,12 +13,23 @@ export default function AlertsScreen() {
   const router = useRouter();
   const { colors, user, refreshBootstrap, showToast } = useApp();
 
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["notifications"],
     queryFn: api.getNotifications,
     enabled: Boolean(user),
     refetchInterval: 20_000,
   });
+
+  const handleManualRefresh = async () => {
+    setManualRefreshing(true);
+    try {
+      await Promise.all([refetch(), refreshBootstrap()]);
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -63,9 +74,9 @@ export default function AlertsScreen() {
         contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 112 }}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
+            refreshing={manualRefreshing}
             onRefresh={() => {
-              void refetch();
+              void handleManualRefresh();
             }}
             tintColor={colors.primary}
           />

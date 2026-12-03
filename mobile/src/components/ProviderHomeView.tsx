@@ -63,8 +63,13 @@ export function ProviderHomeView() {
   const identityStatus = profile?.identity_status;
   const items = workerJobsQ.data?.items ?? [];
 
+  const [manualRefreshing, setManualRefreshing] = React.useState(false);
+
   const handleRefresh = () => {
-    void Promise.all([workerJobsQ.refetch(), profileQ.refetch(), walletQ.refetch()]);
+    setManualRefreshing(true);
+    void Promise.all([workerJobsQ.refetch(), profileQ.refetch(), walletQ.refetch()]).finally(() => {
+      setManualRefreshing(false);
+    });
   };
 
   return (
@@ -186,7 +191,7 @@ export function ProviderHomeView() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: 15, gap: 13, paddingBottom: 112 }}
         refreshControl={
-          <RefreshControl refreshing={workerJobsQ.isRefetching} onRefresh={handleRefresh} tintColor={colors.primary} />
+          <RefreshControl refreshing={manualRefreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
         }
         ListHeaderComponent={
           <View style={{ gap: 14, marginBottom: 4 }}>

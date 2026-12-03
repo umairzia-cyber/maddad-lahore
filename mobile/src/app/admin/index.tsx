@@ -7,7 +7,8 @@ import { Badge, Button, Card, FieldInput, Notice } from "@/components/ui";
 
 export default function AdminScreen() {
   const { colors, user, showToast } = useApp();
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-overview"],
     queryFn: api.adminOverview,
     enabled: Boolean(user?.is_admin),
@@ -43,7 +44,16 @@ export default function AdminScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 44 }}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.primary} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={manualRefreshing}
+          onRefresh={() => {
+            setManualRefreshing(true);
+            void refetch().finally(() => setManualRefreshing(false));
+          }}
+          tintColor={colors.primary}
+        />
+      }
     >
       {isLoading || !data ? (
         <Card>

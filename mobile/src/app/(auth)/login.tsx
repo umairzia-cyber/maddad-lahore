@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { api } from "@/api/client";
+import { api, API_BASE_URL } from "@/api/client";
 import { useApp } from "@/context/AppContext";
 import {
   Badge,
@@ -590,14 +590,14 @@ export default function AuthScreen() {
                               flex: 1,
                               padding: 13,
                               borderRadius: RADII.sm + 2,
-                              backgroundColor: role === "worker" ? colors.primarySoft : colors.surfaceSubtle,
+                              backgroundColor: role === "worker" ? colors.okSoft : colors.surfaceSubtle,
                               borderWidth: 1.5,
-                              borderColor: role === "worker" ? colors.primary : colors.border,
+                              borderColor: role === "worker" ? colors.ok : colors.border,
                               gap: 4,
                             }}
                           >
-                            <Ionicons name="briefcase" size={20} color={role === "worker" ? colors.primary : colors.textMuted} />
-                            <Text style={{ color: role === "worker" ? colors.primary : colors.text, fontWeight: "800", fontSize: 14 }}>
+                            <Ionicons name="briefcase" size={20} color={role === "worker" ? colors.ok : colors.textMuted} />
+                            <Text style={{ color: role === "worker" ? colors.ok : colors.text, fontWeight: "800", fontSize: 14 }}>
                               Provider
                             </Text>
                             <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>
@@ -698,6 +698,32 @@ export default function AuthScreen() {
                     loading={busy}
                     size="lg"
                   />
+
+                  <Text
+                    style={{
+                      color: colors.textMuted,
+                      fontSize: 11.5,
+                      textAlign: "center",
+                      lineHeight: 17,
+                      marginTop: 2,
+                    }}
+                  >
+                    By continuing, you agree to Madadgaar&apos;s{" "}
+                    <Text
+                      onPress={() => void Linking.openURL(`${API_BASE_URL}/terms`)}
+                      style={{ color: colors.primaryLight, textDecorationLine: "underline", fontWeight: "700" }}
+                    >
+                      Terms of Service
+                    </Text>{" "}
+                    and{" "}
+                    <Text
+                      onPress={() => void Linking.openURL(`${API_BASE_URL}/privacy`)}
+                      style={{ color: colors.primaryLight, textDecorationLine: "underline", fontWeight: "700" }}
+                    >
+                      Privacy Policy
+                    </Text>
+                    .
+                  </Text>
                 </View>
               )}
             </Card>

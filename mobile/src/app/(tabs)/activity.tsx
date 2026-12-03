@@ -68,6 +68,13 @@ export default function ActivityScreen() {
   const isSignedIn = Boolean(user);
   const isWorkerUser = Boolean(user?.is_worker);
 
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  const runManualRefresh = (fn: () => Promise<unknown>) => {
+    setManualRefreshing(true);
+    void fn().finally(() => setManualRefreshing(false));
+  };
+
   useFocusEffect(
     useCallback(() => {
       if (!isSignedIn) return;
@@ -181,10 +188,8 @@ export default function ActivityScreen() {
           contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
-              refreshing={workerJobsQ.isRefetching}
-              onRefresh={() => {
-                void workerJobsQ.refetch();
-              }}
+              refreshing={manualRefreshing}
+              onRefresh={() => runManualRefresh(() => workerJobsQ.refetch())}
               tintColor={colors.primary}
             />
           }
@@ -318,10 +323,8 @@ export default function ActivityScreen() {
           contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
-              refreshing={myJobsQ.isRefetching}
-              onRefresh={() => {
-                void myJobsQ.refetch();
-              }}
+              refreshing={manualRefreshing}
+              onRefresh={() => runManualRefresh(() => myJobsQ.refetch())}
               tintColor={colors.primary}
             />
           }
@@ -377,10 +380,8 @@ export default function ActivityScreen() {
           contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
-              refreshing={bookingsQ.isRefetching}
-              onRefresh={() => {
-                void bookingsQ.refetch();
-              }}
+              refreshing={manualRefreshing}
+              onRefresh={() => runManualRefresh(() => bookingsQ.refetch())}
               tintColor={colors.primary}
             />
           }
@@ -438,10 +439,8 @@ export default function ActivityScreen() {
           contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 112 }}
           refreshControl={
             <RefreshControl
-              refreshing={myBidsQ.isRefetching}
-              onRefresh={() => {
-                void myBidsQ.refetch();
-              }}
+              refreshing={manualRefreshing}
+              onRefresh={() => runManualRefresh(() => myBidsQ.refetch())}
               tintColor={colors.primary}
             />
           }

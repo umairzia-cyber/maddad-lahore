@@ -157,7 +157,7 @@ const LISTING_COPY: Record<
 export default function PostRequestScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ category?: string; type?: string }>();
+  const params = useLocalSearchParams<{ category?: string; type?: string; nonce?: string }>();
   const {
     colors,
     isDark,
@@ -219,6 +219,10 @@ export default function PostRequestScreen() {
   const [landmark, setLandmark] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftHydratedRef = useRef(false);
+  const latestCategoryParamRef = useRef<string | undefined>(params.category);
+  latestCategoryParamRef.current = params.category;
 
   const copy = LISTING_COPY[listingType];
   const isOffer = listingType === "service_offer";
@@ -286,43 +290,93 @@ export default function PostRequestScreen() {
     }
   };
 
+  const handleClearDraft = async () => {
+    await clearPostDraft();
+    tabDraftsRef.current = {};
+    setDraftRestored(false);
+    setStep(1);
+    setTitle("");
+    setDescription("");
+    setPrice("");
+    setBudgetMin("");
+    setBudgetMax("");
+    setLandmark("");
+    setFemaleOnly(false);
+    setAutoDetected(null);
+    setUserPickedCat(false);
+    setUserPickedUrgency(false);
+    if (categories[0]?.id) setCategoryId(categories[0].id);
+    setError(null);
+    showToast("Draft cleared.", "info");
+  };
+
   useEffect(() => {
-    void getPostDraft<any>().then((d) => {
-      if (!d) return;
-      if (d.title) setTitle(d.title);
-      if (d.description) setDescription(d.description);
-      if (d.categoryId) {
-        setCategoryId(Number(d.categoryId));
-        setUserPickedCat(true);
-      }
-      if (d.areaId) setAreaId(Number(d.areaId));
-      if (d.listingType) setListingType(d.listingType);
-      if (d.urgency) setUrgency(d.urgency);
-      if (d.pricingChoice) setPricingChoice(d.listingType === "service_offer" ? "offer" : d.pricingChoice);
-      if (d.price) setPrice(d.price);
-      if (d.landmark) setLandmark(d.landmark);
-    });
+    void getPostDraft<any>()
+      .then((d) => {
+        if (!d) return;
+        const savedTitle = typeof d.title === "string" ? d.title.trim() : "";
+        const savedDesc = typeof d.description === "string" ? d.description.trim() : "";
+        // Purge stray 1-2 character junk drafts (like an accidental single letter "H")
+        if (savedTitle.length < 3 && savedDesc.length < 3) {
+          void clearPostDraft();
+          return;
+        }
+        if (savedTitle) setTitle(d.title);
+        if (savedDesc) setDescription(d.description);
+        // Never overwrite an explicit category passed via navigation params
+        if (d.categoryId && !latestCategoryParamRef.current) {
+          setCategoryId(Number(d.categoryId));
+          setUserPickedCat(true);
+        }
+        if (d.areaId) setAreaId(Number(d.areaId));
+        if (d.listingType && !params.type) setListingType(d.listingType);
+        if (d.urgency) setUrgency(d.urgency);
+        if (d.pricingChoice) setPricingChoice(d.listingType === "service_offer" ? "offer" : d.pricingChoice);
+        if (d.price) setPrice(d.price);
+        if (d.landmark) setLandmark(d.landmark);
+        setDraftRestored(true);
+      })
+      .finally(() => {
+        draftHydratedRef.current = true;
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (params.category && categories.length > 0) {
+    if (categories.length === 0) return;
+    if (params.category && params.category.trim().length > 0) {
       const m = categories.find((c) => c.slug === params.category);
       if (m) {
         setCategoryId(m.id);
         setUserPickedCat(true);
+        setStep(1);
       }
+    } else if (params.category === "" && !title.trim() && !description.trim()) {
+      // Fresh "Post a Request" tap with no category filter -> reset to default category
+      setCategoryId(categories[0].id);
+      setUserPickedCat(false);
+      setStep(1);
     }
-  }, [params.category, categories]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.category, params.nonce, categories]);
 
   useEffect(() => {
     if (params.type === "service_request" || params.type === "service_offer" || params.type === "job_opportunity") {
       handleSelectListingType(params.type);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.type]);
+  }, [params.type, params.nonce]);
 
   useEffect(() => {
-    if (!title && !description) return;
+    if (!draftHydratedRef.current) return;
+    const t = title.trim();
+    const desc = description.trim();
+    if (!t && !desc) {
+      void clearPostDraft();
+      setDraftRestored(false);
+      return;
+    }
+    if (t.length < 3 && desc.length < 3) return;
     void savePostDraft({ title, description, categoryId, areaId, listingType, urgency, pricingChoice, price, landmark });
   }, [title, description, categoryId, areaId, listingType, urgency, pricingChoice, price, landmark]);
 
@@ -427,8 +481,18 @@ export default function PostRequestScreen() {
   const handlePublish = async () => {
     setError(null);
     if (!user) {
-      showToast("Sign in with your mobile number to publish — your draft is saved!", "info");
+      showToast(
+        isOffer
+          ? "Register as a Provider & complete the 1-min CNIC check — your draft is saved!"
+          : "Sign in with your mobile number to publish — your draft is saved!",
+        "info",
+      );
       router.push(isOffer ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker" } } : "/(auth)/login");
+      return;
+    }
+    if (isOffer && !user.is_worker) {
+      showToast("Activate your Provider profile & 1-min CNIC check before listing a service.", "info");
+      router.push("/worker/profile");
       return;
     }
     setSubmitting(true);
@@ -651,18 +715,117 @@ export default function PostRequestScreen() {
               ]}
             />
 
-            {isOffer && (
+            {/* Single Adaptive Status Banner (never stacks two banners) */}
+            {isOffer && (!user || !user.is_worker) ? (
+              <View
+                style={{
+                  backgroundColor: colors.okSoft,
+                  borderColor: colors.okBorder,
+                  borderWidth: 1,
+                  borderRadius: RADII.sm,
+                  padding: 13,
+                  gap: 10,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 9 }}>
+                  <Ionicons name="shield-checkmark" size={18} color={colors.ok} style={{ marginTop: 1 }} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ color: colors.ok, fontWeight: "800", fontSize: 13 }}>
+                      Provider Account &amp; 1-Minute CNIC Check Required
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: 12.5, lineHeight: 18 }}>
+                      {!user
+                        ? "Listing a service requires a Provider account & CNIC check. Your progress auto-saves — you'll verify your phone & upload your CNIC before publishing."
+                        : "You're signed in as a Customer. Activate your Provider profile & 1-minute CNIC check before publishing a service offer."}
+                    </Text>
+                  </View>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
+                  {draftRestored && (
+                    <Button label="Clear draft" variant="ghost" size="sm" onPress={() => void handleClearDraft()} />
+                  )}
+                  <Button
+                    label={!user ? "Register as Provider →" : "Complete CNIC Check →"}
+                    variant="secondary"
+                    size="sm"
+                    onPress={() =>
+                      router.push(
+                        !user ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker" } } : "/worker/profile",
+                      )
+                    }
+                  />
+                </View>
+              </View>
+            ) : !user ? (
+              <View
+                style={{
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                  borderWidth: 1,
+                  borderRadius: RADII.sm,
+                  padding: 12,
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={16}
+                    color={draftRestored ? colors.ok : colors.primary}
+                    style={{ marginTop: 1 }}
+                  />
+                  <Text style={{ color: colors.textSecondary, fontSize: 12.5, lineHeight: 18, flex: 1 }}>
+                    {draftRestored
+                      ? "Saved draft restored · Verify your phone (30 sec) when ready to publish."
+                      : "No sign-up needed to start — your progress auto-saves, and you'll verify your phone (30 sec) before publishing."}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+                  {draftRestored && (
+                    <Button label="Clear draft" variant="ghost" size="sm" onPress={() => void handleClearDraft()} />
+                  )}
+                  <Button
+                    label="Sign in"
+                    variant="soft"
+                    size="sm"
+                    onPress={() => router.push("/(auth)/login")}
+                  />
+                </View>
+              </View>
+            ) : draftRestored ? (
+              <View
+                style={{
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                  borderWidth: 1,
+                  borderRadius: RADII.sm,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flex: 1 }}>
+                  <Ionicons name="checkmark-circle-outline" size={16} color={colors.ok} />
+                  <Text style={{ color: colors.textSecondary, fontSize: 12.5, fontWeight: "600" }}>
+                    Your saved draft was restored.
+                  </Text>
+                </View>
+                <Button label="Clear draft" variant="ghost" size="sm" onPress={() => void handleClearDraft()} />
+              </View>
+            ) : isOffer ? (
               <Notice
                 tone="ok"
                 body="Customers across Lahore discover your service directly in Explore and message you — no provider bidding."
               />
-            )}
-            {isGig && (
+            ) : isGig ? (
               <Notice
                 tone="violet"
                 body="Great for hiring monthly, part-time, or event help — tutors, maids, drivers, cooks, or shop helpers."
               />
-            )}
+            ) : null}
 
             <Card>
               <FieldInput

@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
@@ -53,7 +53,8 @@ export default function ExploreScreen() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedType, setSelectedType] = useState("all");
   const [sortBy, setSortBy] = useState<"nearest" | "newest">("nearest");
-  const [examplesPref, setExamplesPref] = useState<"auto" | "show" | "hide">("auto");
+  const [examplesPref, setExamplesPref] = useState<"auto" | "show" | "hide">("hide");
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [allCatsOpen, setAllCatsOpen] = useState(false);
@@ -62,7 +63,7 @@ export default function ExploreScreen() {
   const strictAreaName =
     userLocation?.strictAreaFilter && userLocation.areaName ? userLocation.areaName : "all";
 
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["public-jobs", search, selectedCategory, strictAreaName, selectedType],
     queryFn: () =>
       api.searchJobs({
@@ -72,7 +73,17 @@ export default function ExploreScreen() {
         listingType: selectedType,
         limit: 40,
       }),
+    placeholderData: keepPreviousData,
   });
+
+  const handleManualRefresh = useCallback(async () => {
+    setManualRefreshing(true);
+    try {
+      await Promise.all([refetch(), refreshBootstrap()]);
+    } finally {
+      setManualRefreshing(false);
+    }
+  }, [refetch, refreshBootstrap]);
 
   // Auto-refresh whenever Explore comes back into focus so Web <-> Mobile listings stay live
   useFocusEffect(
@@ -496,10 +507,9 @@ export default function ExploreScreen() {
         contentContainerStyle={{ padding: 15, gap: 13, paddingBottom: 112 }}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
+            refreshing={manualRefreshing}
             onRefresh={() => {
-              void refetch();
-              void refreshBootstrap();
+              void handleManualRefresh();
             }}
             tintColor={colors.primary}
           />
@@ -587,7 +597,10 @@ export default function ExploreScreen() {
                 <Pressable
                   onPress={() => {
                     tapHaptic("medium");
-                    router.push("/(tabs)/post");
+                    router.push({
+                      pathname: "/(tabs)/post",
+                      params: { category: "", type: "service_request", nonce: String(Date.now()) },
+                    });
                   }}
                   style={({ pressed }) => ({
                     flex: 1,
@@ -733,7 +746,12 @@ export default function ExploreScreen() {
                 <Button
                   label="Post in category"
                   size="sm"
-                  onPress={() => router.push({ pathname: "/(tabs)/post", params: { category: activeCategoryObj.slug } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(tabs)/post",
+                      params: { category: activeCategoryObj.slug, nonce: String(Date.now()) },
+                    })
+                  }
                 />
               </View>
             )}

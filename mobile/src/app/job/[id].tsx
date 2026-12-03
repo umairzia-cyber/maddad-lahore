@@ -37,7 +37,9 @@ export default function JobRoomScreen() {
   const router = useRouter();
   const { colors, isDark, locale, user, showToast } = useApp();
 
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["job-detail", id],
     queryFn: () => api.getJob(String(id)),
     enabled: Boolean(id),
@@ -124,9 +126,10 @@ export default function JobRoomScreen() {
         contentContainerStyle={{ padding: 15, gap: 14, paddingBottom: 42 }}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
+            refreshing={manualRefreshing}
             onRefresh={() => {
-              void refetch();
+              setManualRefreshing(true);
+              void refetch().finally(() => setManualRefreshing(false));
             }}
             tintColor={colors.primary}
           />
