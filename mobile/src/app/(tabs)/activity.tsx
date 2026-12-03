@@ -106,7 +106,7 @@ export default function ActivityScreen() {
         <EmptyState
           icon="briefcase-outline"
           title="Track requests, quotes & bookings"
-          body="Sign in with your Pakistani mobile number to manage bookings, compare quotes, or receive nearby Lahore work alerts."
+          body="Sign in with your mobile number to manage bookings, compare quotes, or receive nearby Lahore work alerts."
           actionLabel="Sign In / Create Account"
           onAction={() => router.push("/(auth)/login")}
         />

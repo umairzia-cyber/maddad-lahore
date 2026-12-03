@@ -776,7 +776,7 @@ export default function JobRoomScreen() {
             />
             {!user && (
               <FieldInput
-                label="Your Pakistani Mobile Number"
+                label="Your Mobile Number"
                 prefix="+92"
                 value={inqPhone}
                 onChangeText={setInqPhone}

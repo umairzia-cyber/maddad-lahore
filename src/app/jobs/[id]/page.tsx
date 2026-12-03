@@ -653,7 +653,7 @@ export default async function JobPage({ params }: { params: { id: string } }) {
           <p>
             {locale === "ur"
               ? "اپنے موبائل نمبر سے لاگ ان کریں اور اس درخواست پر اپنا ریٹ بھیجیں۔"
-              : "Sign in with your Pakistani mobile number to send a private quote for this listing."}
+              : "Sign in with your mobile number to send a private quote for this listing."}
           </p>
           <div className="row">
             <Link href={`/login?next=/jobs/${jobId}`} className="btn btn-primary">

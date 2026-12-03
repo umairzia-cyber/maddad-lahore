@@ -43,7 +43,7 @@ function clientIp(): string {
 
 export async function requestOtp(rawPhone: string, channel: OtpChannel = "whatsapp"): Promise<{ phone: string; devCode?: string; channel: OtpChannel }> {
   const phone = normalizePkPhone(rawPhone);
-  if (!phone) throw new AppError("Enter a valid Pakistani mobile number, e.g. 0300 1234567.");
+  if (!phone) throw new AppError("Enter a valid mobile number, e.g. 0300 1234567.");
   const provider = getOtpProvider();
   if (!provider) {
     throw new AppError(

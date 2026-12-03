@@ -621,7 +621,7 @@ export function PostJobView({
   const handleFinalPublish = async () => {
     const errs: Record<string, string> = {};
     if (!contactPhone.trim() || contactPhone.trim().length < 10) {
-      errs.phone = locale === "ur" ? "درست پاکستانی موبائل نمبر درج کریں۔" : "Enter a valid Pakistani mobile number.";
+      errs.phone = locale === "ur" ? "درست موبائل نمبر درج کریں۔" : "Enter a valid mobile number.";
     }
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;

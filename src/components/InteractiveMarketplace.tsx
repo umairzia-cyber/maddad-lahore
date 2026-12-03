@@ -1476,7 +1476,7 @@ export default function InteractiveMarketplace() {
                 </div>
 
                 <div className="cr-form-row">
-                  <label>Pakistani Mobile Number (+92)</label>
+                  <label>Mobile Number (+92)</label>
                   <input
                     type="tel"
                     required

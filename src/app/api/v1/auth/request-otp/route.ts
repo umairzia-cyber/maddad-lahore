@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const phone = String(body?.phone ?? "").trim();
     const channel = body?.channel === "sms" ? "sms" : "whatsapp";
-    if (!phone) throw new AppError("Enter a valid Pakistani mobile number.");
+    if (!phone) throw new AppError("Enter a valid mobile number.");
     const res = await requestOtp(phone, channel);
     return apiOk({
       phone: res.phone,

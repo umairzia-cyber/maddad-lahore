@@ -249,7 +249,7 @@ export function AuthView({
       return;
     }
     if (!phone.trim()) {
-      setFormError("Please enter your Pakistani mobile number.");
+      setFormError("Please enter your mobile number.");
       return;
     }
     if (!agreedTerms) {
@@ -290,7 +290,7 @@ export function AuthView({
     setFormError(null);
 
     if (!phone.trim()) {
-      setFormError("Please enter your Pakistani mobile number.");
+      setFormError("Please enter your mobile number.");
       return;
     }
 
@@ -830,7 +830,7 @@ export function AuthView({
                 htmlFor="signup-phone-input"
                 style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 6 }}
               >
-                {locale === "ur" ? "پاکستانی موبائل نمبر:" : "Pakistani Mobile Number (موبائل نمبر):"}
+                {locale === "ur" ? "موبائل نمبر:" : "Mobile Number (موبائل نمبر):"}
               </label>
               <div style={{ position: "relative" }}>
                 <input
@@ -1185,7 +1185,7 @@ export function AuthView({
                 htmlFor="signin-phone-input"
                 style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "var(--text-2)", marginBottom: 6 }}
               >
-                Pakistani Mobile Number (موبائل نمبر):
+                Mobile Number (موبائل نمبر):
               </label>
               <div style={{ position: "relative" }}>
                 <input

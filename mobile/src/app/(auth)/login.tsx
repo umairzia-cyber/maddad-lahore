@@ -145,7 +145,7 @@ export default function AuthScreen() {
       return;
     }
     if (!phone.trim()) {
-      setError("Enter a Pakistani mobile number (e.g. 0300 1234567).");
+      setError("Enter a valid mobile number (e.g. 0300 1234567).");
       return;
     }
     setBusy(true);
@@ -345,7 +345,7 @@ export default function AuthScreen() {
               {identityStep
                 ? "Step 2 of 2 · Upload CNIC + Live Selfie (1 min) to unlock nearby Lahore job alerts and start sending quotes."
                 : locale === "ur"
-                ? "اپنے پاکستانی موبائل نمبر سے سائن ان یا رجسٹر کریں — ویب اور موبائل پر ایک ہی اکاؤنٹ۔"
+                ? "اپنے موبائل نمبر سے سائن ان یا رجسٹر کریں — ویب اور موبائل پر ایک ہی اکاؤنٹ۔"
                 : "One seamless account across Web & Mobile. Har kaam, aasaan — privacy-first Lahore services."}
             </Text>
           </View>
@@ -674,7 +674,7 @@ export default function AuthScreen() {
                   )}
 
                   <FieldInput
-                    label="Pakistani Mobile Number"
+                    label="Mobile Number"
                     prefix="+92"
                     value={phone}
                     onChangeText={setPhone}

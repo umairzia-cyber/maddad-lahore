@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       throw new AppError("Your account is restricted. You can't send inquiries.", "forbidden");
     }
     const senderPhone = u?.phone || (phoneInput ? normalizePkPhone(phoneInput) : null);
-    if (!senderPhone) throw new AppError("Please provide a valid Pakistani mobile number.");
+    if (!senderPhone) throw new AppError("Please provide a valid mobile number.");
 
     await rateLimit(`inquiry:${u?.id || senderPhone}`, 20, 3600);
     const message = maskSensitiveContact(rawMessage);

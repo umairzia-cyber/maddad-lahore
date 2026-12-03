@@ -113,7 +113,7 @@ export default function ProfileScreen() {
               {locale === "ur" ? "مددگار لاہور میں خوش آمدید" : "Your Madadgaar Account"}
             </Text>
             <Text style={{ color: "rgba(255,255,255,0.84)", fontSize: 13.5, lineHeight: 19 }}>
-              Sign in with your Pakistani mobile number to post requests, compare private quotes, or offer your services across Lahore.
+              Sign in with your mobile number to post requests, compare private quotes, or offer your services across Lahore.
             </Text>
           </View>
         )}
