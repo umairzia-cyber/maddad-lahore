@@ -117,7 +117,7 @@ export function AppHeader({
                 مددگار
               </span>
             </div>
-            <span className="brand-tag">Lahore · Har kaam, aasaan.</span>
+            <span className="brand-tag" dir="ltr">Lahore · Har kaam, aasaan.</span>
           </div>
         </Link>
 
@@ -142,7 +142,7 @@ export function AppHeader({
             <Link
               href="/worker/profile"
               className="btn btn-sm hide-sm"
-              style={{ borderColor: "var(--emerald-line)" }}
+              style={{ borderColor: "var(--ok-border)" }}
               aria-label={locale === "ur" ? "پرووائیڈر ہب" : "Provider Hub"}
             >
               <IconBriefcase size={15} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
@@ -154,7 +154,7 @@ export function AppHeader({
             <Link
               href={user ? "/worker/profile" : "/?view=join"}
               className="btn btn-sm hide-sm"
-              style={{ borderColor: "var(--emerald-line)" }}
+              style={{ borderColor: "var(--ok-border)" }}
               aria-label={locale === "ur" ? "اپنی سروس پیش کریں" : "Offer your services"}
             >
               <IconBriefcase size={15} style={{ color: "var(--ok-text)" }} aria-hidden="true" />

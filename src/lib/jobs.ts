@@ -330,6 +330,11 @@ export async function browsePublicJobs(): Promise<PublicJob[]> {
   );
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isValidUuid(v: string): boolean {
+  return UUID_RE.test(v);
+}
+
 /** Fetch a single public job by ID if open and not hidden/expired. Safe for guests and search engines. */
 export async function getPublicJob(jobId: string): Promise<PublicJob | null> {
   if (!(await isPostgresAvailable())) {
@@ -338,6 +343,7 @@ export async function getPublicJob(jobId: string): Promise<PublicJob | null> {
     const pj = store.getPublicJobs().find((j) => j.id === jobId);
     return pj ? { ...pj, my_bid_status: null } : null;
   }
+  if (!isValidUuid(jobId)) return null;
   return one<PublicJob>(
     `SELECT ${PUBLIC_COLS},
        (SELECT count(*)::int FROM bids b WHERE b.job_id=j.id AND b.status IN ('active','accepted')) AS bid_count,
@@ -384,6 +390,7 @@ export async function getEligibleJob(user: SessionUser, jobId: string): Promise<
   if (!(await isPostgresAvailable())) {
     return store.getEligibleJob(user.id, jobId);
   }
+  if (!isValidUuid(jobId)) return null;
   const s = await getSettings();
   const row = await one<PublicJob & { raw_distance_km: number | null }>(
     `SELECT ${PUBLIC_COLS},
@@ -414,6 +421,7 @@ export async function getCustomerJob(user: SessionUser, jobId: string): Promise<
   if (!(await isPostgresAvailable())) {
     return store.getCustomerJob(user.id, jobId);
   }
+  if (!isValidUuid(jobId)) return null;
   return one<CustomerJob>(
     `SELECT ${PUBLIC_COLS}, j.customer_id, j.hidden_at,
        (SELECT count(*)::int FROM bids b WHERE b.job_id=j.id AND b.status IN ('active','accepted')) AS bid_count,
@@ -457,6 +465,7 @@ export async function getPrivateDetails(user: SessionUser, jobId: string): Promi
   if (!(await isPostgresAvailable())) {
     return store.getPrivateDetails(user.id, jobId);
   }
+  if (!isValidUuid(jobId)) return null;
   const row = await one<PrivateDetails & { status: JobStatus }>(
     `SELECT p.address_text, p.contact_note,
             cu.phone AS customer_phone, cu.display_name AS customer_name,

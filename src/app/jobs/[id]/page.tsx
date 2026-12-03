@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { getUser } from "@/lib/auth";
-import { getCustomerJob, getEligibleJob, getPrivateDetails, getPublicJob } from "@/lib/jobs";
+import { getCustomerJob, getEligibleJob, getPrivateDetails, getPublicJob, isValidUuid } from "@/lib/jobs";
 import { listBidsForCustomer } from "@/lib/bids";
 import { getBookingByJob, codeForCustomer } from "@/lib/bookings";
 import { reviewStateForBooking } from "@/lib/reviews";
@@ -27,19 +27,20 @@ import {
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const job = await getPublicJob(params.id).catch(() => null);
-  if (!job) return { title: "Job details · Maddadgaar Lahore" };
+  if (!job) return { title: "Request Details" };
   return {
-    title: `${job.title} (${job.category} in ${job.area}) · Maddadgaar Lahore`,
+    title: `${job.title} (${job.category} in ${job.area})`,
     description: job.description.slice(0, 160),
     openGraph: {
-      title: `${job.title} · Maddadgaar Lahore`,
-      description: `Job in ${job.area}, Lahore. Category: ${job.category}. Compare transparent quotes on Maddadgaar.`,
+      title: `${job.title} · Madadgaar Lahore`,
+      description: `Request in ${job.area}, Lahore. Category: ${job.category}. Compare private quotes on Madadgaar.`,
     },
   };
 }
 
 export default async function JobPage({ params }: { params: { id: string } }) {
   if (!params.id || typeof params.id !== "string" || params.id.length < 3) notFound();
+  if ((await isPostgresAvailable()) && !isValidUuid(params.id)) notFound();
 
   const cookieLocale = cookies().get("maddad_locale")?.value;
   const locale = cookieLocale === "ur" ? "ur" : "en";

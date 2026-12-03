@@ -4,7 +4,7 @@ import { appName } from "@/lib/config";
 import { IconShieldCheck, IconLock, IconMapPin, IconAlertCircle, IconCheck } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "Trust & Safety Guide · Madadgaar Lahore",
+  title: "Trust & Safety Guide",
   description: "Practical safety advice for booking everyday local services, home visits, tutors, shifting, and gigs across Lahore.",
 };
 

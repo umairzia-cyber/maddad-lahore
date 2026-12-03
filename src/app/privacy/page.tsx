@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { appName, supportEmail, storage } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Privacy Notice · Maddadgaar Lahore" };
+export const metadata: Metadata = { title: "Privacy Notice" };
 
 export default function Privacy() {
   return (

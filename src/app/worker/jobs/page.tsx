@@ -13,7 +13,7 @@ function distanceBadgeText(km: number | null | undefined): string | null {
 }
 
 export default async function WorkerJobsPage() {
-  const user = await requireUser();
+  const user = await requireUser("/worker/jobs");
 
   if (!user.is_worker) {
     return (

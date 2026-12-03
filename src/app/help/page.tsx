@@ -4,7 +4,7 @@ import { appName } from "@/lib/config";
 import { IconInfo, IconPlus, IconWrench, IconCheck, IconShieldCheck } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "Help Center & FAQ · Madadgaar Lahore",
+  title: "Help Center & FAQ",
   description: "Answers to common questions about requesting services, offering your skills, and hiring locally across Lahore on Madadgaar.",
 };
 
@@ -16,7 +16,7 @@ export default function HelpPage() {
     },
     {
       q: "How much does it cost to use Madadgaar?",
-      a: "Posting requests, browsing listings, sending quotes, and chatting privately are completely free. We do not charge posting fees or take any commission on your work.",
+      a: "Posting requests, browsing listings, sending quotes, and chatting privately are completely free for customers. Providers currently enjoy a 0% launch fee during our Lahore launch period.",
     },
     {
       q: "Who pays for the service, and how?",
@@ -35,8 +35,8 @@ export default function HelpPage() {
       a: "If a party cancels or fails to arrive, you can withdraw your acceptance or close the listing and contact the next eligible person. You can also report repeated no-shows using the in-app reporting button so moderators can investigate.",
     },
     {
-      q: "Is Maddadgaar available outside of Lahore?",
-      a: "Maddadgaar is currently focused on the Lahore metropolitan area across 20+ key neighborhoods (Gulberg, DHA, Model Town, Johar Town, Cantt, Iqbal Town, Bahria Town, etc.). We plan to expand to Karachi, Islamabad, and Rawalpindi in future phases.",
+      q: "Is Madadgaar available outside of Lahore?",
+      a: "Madadgaar is currently focused on the Lahore metropolitan area across 20+ key neighbourhoods (Gulberg, DHA, Model Town, Johar Town, Cantt, Iqbal Town, Bahria Town, etc.). We plan to expand to Karachi, Islamabad, and Rawalpindi in future phases.",
     },
   ];
 

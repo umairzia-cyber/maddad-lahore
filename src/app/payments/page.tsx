@@ -14,7 +14,7 @@ import {
 } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "How It Works, Payments & Trust · Madadgaar Lahore",
+  title: "How It Works, Payments & Trust",
   description:
     "See how posting requests, private quotes, direct payment, 4-digit completion codes, and address privacy work on Madadgaar Lahore.",
 };
@@ -119,7 +119,7 @@ export default async function Payments() {
           <div
             style={{
               background: "var(--graphite-1)",
-              border: "1px solid var(--line-strong)",
+              border: "1px solid var(--ok-border)",
               borderRadius: "var(--r-md)",
               padding: "18px 20px",
               display: "flex",
@@ -135,8 +135,8 @@ export default async function Payments() {
                   width: 40,
                   height: 40,
                   borderRadius: 12,
-                  background: "var(--emerald-soft)",
-                  border: "1px solid var(--emerald-line)",
+                  background: "var(--ok-soft)",
+                  border: "1px solid var(--ok-border)",
                   color: "var(--ok-text)",
                   display: "grid",
                   placeItems: "center",
@@ -158,7 +158,7 @@ export default async function Payments() {
                 </p>
               </div>
             </div>
-            <Link href="/?view=join" className="btn btn-sm" style={{ borderColor: "var(--emerald-line)" }}>
+            <Link href="/?view=join" className="btn btn-sm" style={{ borderColor: "var(--ok-border)" }}>
               <IconBriefcase size={14} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
               <span>Offer Services</span>
               <IconArrowRight size={15} className="rtl-flip" />

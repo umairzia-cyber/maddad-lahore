@@ -11,7 +11,7 @@ import { saveNameAction, prefsAction, appealAction, deleteAccountAction } from "
 export const metadata: Metadata = { title: "Account" };
 
 export default async function Account({ searchParams }: { searchParams: { setup?: string } }) {
-  const user = await requireUser();
+  const user = await requireUser("/account");
   const prefs = await getNotificationPrefs(user);
   const waLive = whatsappNotificationsConfigured();
   const restricted = user.account_status !== "active";
@@ -63,8 +63,8 @@ export default async function Account({ searchParams }: { searchParams: { setup?
             </label>
             <p className="hint">
               {waLive
-                ? "WhatsApp Cloud alerts are configured on this deployment."
-                : "WhatsApp alert delivery activates automatically once WHATSAPP_API_TOKEN is configured; your preference is saved now."}
+                ? "WhatsApp alerts are active for your account."
+                : "Your WhatsApp preference is saved and will activate automatically as WhatsApp alert delivery rolls out across Lahore."}
             </p>
           </div>
           <Submit>Save preferences</Submit>

@@ -15,7 +15,7 @@ import {
   IconMapPin,
   IconWhatsApp,
 } from "../icons";
-import { AppUser } from "./types";
+import { AppUser, AreaOption, CategoryOption } from "./types";
 import {
   requestOtpAction,
   signUpAction,
@@ -30,28 +30,52 @@ interface AuthViewProps {
   initialMode?: "signup" | "signin";
   initialRole?: "customer" | "worker";
   initialPhone?: string;
+  categories?: CategoryOption[];
+  areas?: AreaOption[];
   onNavigateMarketplace?: () => void;
   showToast?: (msg: string) => void;
 }
 
-const LAHORE_AREA_OPTIONS: Array<{ id: number; name: string; lat: number; lng: number }> = [
-  { id: 1, name: "Gulberg", lat: 31.512, lng: 74.344 },
-  { id: 2, name: "DHA Phase 5", lat: 31.477, lng: 74.4 },
-  { id: 3, name: "DHA Phase 6", lat: 31.465, lng: 74.43 },
-  { id: 4, name: "Johar Town", lat: 31.4697, lng: 74.2728 },
-  { id: 5, name: "Model Town", lat: 31.4826, lng: 74.3239 },
-  { id: 6, name: "Bahria Town", lat: 31.3653, lng: 74.186 },
-  { id: 7, name: "Wapda Town", lat: 31.4417, lng: 74.2658 },
-  { id: 8, name: "Faisal Town", lat: 31.485, lng: 74.3 },
-  { id: 9, name: "Garden Town", lat: 31.498, lng: 74.33 },
-  { id: 10, name: "Lahore Cantt", lat: 31.529, lng: 74.39 },
-  { id: 11, name: "Allama Iqbal Town", lat: 31.505, lng: 74.29 },
-  { id: 12, name: "Samanabad", lat: 31.54, lng: 74.3 },
-  { id: 13, name: "Shadman", lat: 31.538, lng: 74.332 },
-  { id: 14, name: "Township", lat: 31.435, lng: 74.3 },
-  { id: 15, name: "Valencia Town", lat: 31.432, lng: 74.256 },
-  { id: 16, name: "Askari 10", lat: 31.493, lng: 74.402 },
-  { id: 20, name: "Cavalry Ground", lat: 31.51, lng: 74.38 },
+const FALLBACK_LAHORE_AREAS: Array<{ id: number; name: string; lat: number; lng: number }> = [
+  { id: 2, name: "Gulberg", lat: 31.512, lng: 74.344 },
+  { id: 3, name: "DHA Phase 5", lat: 31.477, lng: 74.4 },
+  { id: 4, name: "DHA Phase 6", lat: 31.465, lng: 74.43 },
+  { id: 5, name: "Johar Town", lat: 31.4697, lng: 74.2728 },
+  { id: 6, name: "Model Town", lat: 31.4826, lng: 74.3239 },
+  { id: 7, name: "Bahria Town", lat: 31.3653, lng: 74.186 },
+  { id: 8, name: "Wapda Town", lat: 31.4417, lng: 74.2658 },
+  { id: 9, name: "Faisal Town", lat: 31.485, lng: 74.3 },
+  { id: 10, name: "Garden Town", lat: 31.498, lng: 74.33 },
+  { id: 11, name: "Lahore Cantt", lat: 31.529, lng: 74.39 },
+  { id: 12, name: "Allama Iqbal Town", lat: 31.505, lng: 74.29 },
+  { id: 13, name: "Samanabad", lat: 31.54, lng: 74.3 },
+  { id: 14, name: "Shadman", lat: 31.538, lng: 74.332 },
+  { id: 15, name: "Township", lat: 31.435, lng: 74.3 },
+  { id: 16, name: "Valencia Town", lat: 31.432, lng: 74.256 },
+  { id: 17, name: "Askari 10", lat: 31.493, lng: 74.402 },
+  { id: 18, name: "Muslim Town", lat: 31.518, lng: 74.316 },
+  { id: 19, name: "Sabzazar", lat: 31.516, lng: 74.265 },
+  { id: 20, name: "Walled City", lat: 31.582, lng: 74.316 },
+  { id: 21, name: "Cavalry Ground", lat: 31.51, lng: 74.38 },
+];
+
+const FALLBACK_CATEGORIES = [
+  { id: 9, en: "Salon & Mehndi", ur: "سیلون و مہندی" },
+  { id: 10, en: "Maids & Cleaning", ur: "ملازمہ و صفائی" },
+  { id: 11, en: "Darzi & Stitching", ur: "درزی و سلائی" },
+  { id: 7, en: "Home Tuition", ur: "ہوم و قرآن ٹیوشن" },
+  { id: 12, en: "Shifting & Loader", ur: "شفٹنگ و لوڈر" },
+  { id: 13, en: "Events & Catering", ur: "ایونٹس و کیٹرنگ" },
+  { id: 4, en: "AC & Appliances", ur: "اے سی و اپلائنسز" },
+  { id: 1, en: "Plumbing", ur: "پلمبنگ و سینیٹری" },
+  { id: 2, en: "Electrical", ur: "الیکٹریکل و یو پی ایس" },
+  { id: 5, en: "Carpentry", ur: "کارپینٹری و فرنیچر" },
+  { id: 6, en: "Painting & Decor", ur: "پینٹنگ و تزئین" },
+  { id: 3, en: "Home Repairs", ur: "گھریلو مرمت" },
+  { id: 14, en: "Car & Bike", ur: "کار و بائیک سروس" },
+  { id: 15, en: "IT & Digital", ur: "آئی ٹی و ڈیزائن" },
+  { id: 8, en: "Local Gigs", ur: "مقامی گگز و سٹاف" },
+  { id: 16, en: "General Help", ur: "دیگر مقامی مدد" },
 ];
 
 export function AuthView({
@@ -59,6 +83,8 @@ export function AuthView({
   initialMode = "signup",
   initialRole = "customer",
   initialPhone,
+  categories: propCategories,
+  areas: propAreas,
   onNavigateMarketplace,
   showToast,
 }: AuthViewProps) {
@@ -93,13 +119,42 @@ export function AuthView({
     }
     return "";
   });
+  const LAHORE_AREA_OPTIONS = React.useMemo(() => {
+    if (propAreas && propAreas.length > 0) {
+      return propAreas.map((a) => ({
+        id: a.id,
+        name: a.name,
+        lat: typeof a.lat === "number" ? a.lat : 31.5204,
+        lng: typeof a.lng === "number" ? a.lng : 74.3587,
+      }));
+    }
+    return FALLBACK_LAHORE_AREAS;
+  }, [propAreas]);
+
+  const ALL_CATEGORIES = React.useMemo(() => {
+    if (propCategories && propCategories.length > 0) {
+      return propCategories.map((c) => ({
+        id: c.id,
+        en: c.name,
+        ur: c.name_ur || c.name,
+      }));
+    }
+    return FALLBACK_CATEGORIES;
+  }, [propCategories]);
+
+  const defaultCatId = ALL_CATEGORIES[0]?.id ?? 9;
+  const defaultAreaId =
+    LAHORE_AREA_OPTIONS.find((a) => a.name.toLowerCase() === "gulberg")?.id ??
+    LAHORE_AREA_OPTIONS[0]?.id ??
+    2;
+
   const [role, setRole] = useState<"customer" | "worker">(initialRole);
-  const [selectedCategories, setSelectedCategories] = useState<number[]>([9]);
+  const [selectedCategories, setSelectedCategories] = useState<number[]>([defaultCatId]);
 
   useEffect(() => {
     setRole(initialRole);
   }, [initialRole]);
-  const [selectedAreaIds, setSelectedAreaIds] = useState<number[]>([1]);
+  const [selectedAreaIds, setSelectedAreaIds] = useState<number[]>([defaultAreaId]);
   const [geoPicking, setGeoPicking] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(true);
 
@@ -136,25 +191,6 @@ export function AuthView({
       { enableHighAccuracy: false, timeout: 8000 },
     );
   };
-
-  const ALL_CATEGORIES = [
-    { id: 9, en: "Home Salon & Mehndi", ur: "ہوم سیلون و مہندی" },
-    { id: 10, en: "Maids & Cleaning", ur: "ملازمہ و صفائی" },
-    { id: 11, en: "Tailoring (Darzi)", ur: "درزی و سلائی" },
-    { id: 7, en: "Tutoring & Tuition", ur: "ٹیوشن و تعلیم" },
-    { id: 12, en: "Moving & Shifting", ur: "شفٹنگ و لوڈر" },
-    { id: 13, en: "Events & Catering", ur: "ایونٹس و کیٹرنگ" },
-    { id: 4, en: "AC & Appliances", ur: "اے سی / اپلائنسز" },
-    { id: 1, en: "Plumbing", ur: "پلمبنگ" },
-    { id: 2, en: "Electrical", ur: "الیکٹریکل" },
-    { id: 5, en: "Carpentry", ur: "کارپینٹری" },
-    { id: 6, en: "Painting", ur: "پینٹنگ" },
-    { id: 3, en: "Home Repairs", ur: "گھریلو مرمت" },
-    { id: 14, en: "Car & Bike", ur: "کار و بائیک" },
-    { id: 15, en: "IT & Digital", ur: "کمپیوٹر و آئی ٹی" },
-    { id: 8, en: "Local Jobs & Gigs", ur: "مقامی جابز و گگز" },
-    { id: 16, en: "General Help", ur: "دیگر سروسز" },
-  ];
 
   const toggleCategory = (id: number) => {
     setSelectedCategories((prev) =>
@@ -478,7 +514,7 @@ export function AuthView({
                 </span>
               </div>
               <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "var(--text-1)", marginTop: 2 }}>
-                {currentUser.display_name || "Maddad User"}
+                {currentUser.display_name || "Madadgaar Member"}
               </div>
               <div style={{ fontSize: "0.82rem", color: "var(--text-3)", fontFamily: "monospace" }}>
                 {currentUser.phone} · Role: {currentUser.is_worker ? "Service Provider (سروس فراہم کنندہ)" : "Customer (کسٹمر)"}
@@ -513,25 +549,19 @@ export function AuthView({
             style={{
               width: 44,
               height: 44,
-              borderRadius: 10,
-              background: "linear-gradient(135deg, var(--emerald-600, #059669) 0%, var(--emerald-800, #065f46) 100%)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontWeight: 800,
-              fontSize: "1.05rem",
-              color: "#fff",
-              boxShadow: "0 4px 12px rgba(5, 150, 105, 0.3)",
-              border: "1px solid var(--emerald-400, #34d399)",
+              borderRadius: 12,
+              overflow: "hidden",
+              border: "1px solid var(--violet-line)",
+              flexShrink: 0,
             }}
           >
-            مددگار
+            <img src="/logo-icon.png" alt="Madadgaar" width={44} height={44} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
           </div>
           <div>
             <h1 style={{ fontSize: "1.25rem", fontWeight: 800, margin: 0, color: "var(--text-1)" }}>
-              {mode === "signup" ? "Create a Maddadgaar Account" : "Sign In to Maddadgaar"}
+              {mode === "signup" ? "Create a Madadgaar Account" : "Sign In to Madadgaar"}
             </h1>
-            <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "var(--emerald-300, #6ee7b7)" }}>
+            <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "var(--text-3)" }}>
               {mode === "signup" ? "مددگار میں نیا اکاؤنٹ بنائیں" : "اپنے مددگار اکاؤنٹ میں لاگ ان کریں"}
             </p>
           </div>
@@ -674,7 +704,7 @@ export function AuthView({
 
             {channel === "whatsapp" && (
               <a
-                href={`https://wa.me/?text=${encodeURIComponent("Hello Maddadgaar, I need assistance verifying my phone number: " + phone)}`}
+                href={`https://wa.me/?text=${encodeURIComponent("Hello Madadgaar, I need assistance verifying my phone number: " + phone)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
@@ -946,8 +976,8 @@ export function AuthView({
                     alignItems: "flex-start",
                     textAlign: "left",
                     padding: "12px 14px",
-                    background: role === "worker" ? "var(--emerald-soft)" : "var(--ink-0)",
-                    border: role === "worker" ? "1px solid var(--emerald-line)" : "1px solid var(--graphite-700)",
+                    background: role === "worker" ? "var(--ok-soft)" : "var(--ink-0)",
+                    border: role === "worker" ? "1.5px solid var(--ok-border)" : "1px solid var(--graphite-700)",
                     borderRadius: "var(--radius-sm)",
                     cursor: "pointer",
                     transition: "var(--transition-fast)",
@@ -961,7 +991,7 @@ export function AuthView({
                       type="radio"
                       checked={role === "worker"}
                       readOnly
-                      style={{ accentColor: "var(--emerald-700)" }}
+                      style={{ accentColor: "var(--ok)" }}
                     />
                   </div>
                   <div style={{ fontSize: "0.75rem", color: "var(--text-3)", marginTop: 4, lineHeight: 1.3 }}>
@@ -978,7 +1008,7 @@ export function AuthView({
                   background: "var(--ink-0)",
                   padding: 14,
                   borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--emerald-line)",
+                  border: "1px solid var(--ok-border)",
                   display: "flex",
                   flexDirection: "column",
                   gap: 12,
@@ -988,8 +1018,8 @@ export function AuthView({
                   style={{
                     padding: "9px 12px",
                     borderRadius: "var(--r-sm)",
-                    background: "var(--emerald-soft)",
-                    border: "1px solid var(--emerald-line)",
+                    background: "var(--ok-soft)",
+                    border: "1px solid var(--ok-border)",
                     fontSize: "0.8rem",
                     color: "var(--text-2)",
                     display: "flex",

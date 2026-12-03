@@ -46,7 +46,7 @@ export default function AlertsScreen() {
           icon="notifications-outline"
           title="Sign in to view alerts"
           body="Get instant alerts for nearby Lahore requests, new private quotes, messages, and booking updates."
-          actionLabel="Sign In / Register"
+          actionLabel="Sign In / Create Account"
           onAction={() => router.push("/(auth)/login")}
         />
       </View>
@@ -95,7 +95,20 @@ export default function AlertsScreen() {
             <Pressable
               onPress={() => {
                 tapHaptic("light");
-                if (item.ref_type === "job" && item.ref_id) router.push(`/job/${item.ref_id}`);
+                if (isUnread) {
+                  void api.markNotificationsRead().then(() => Promise.all([refetch(), refreshBootstrap()])).catch(() => undefined);
+                }
+                if (item.ref_type === "job" && item.ref_id) {
+                  router.push(`/job/${item.ref_id}`);
+                } else if (item.ref_type === "booking") {
+                  router.push("/(tabs)/activity");
+                } else if (item.type?.includes("identity") || item.type?.includes("wallet") || item.ref_type === "wallet") {
+                  router.push("/worker/profile");
+                } else if (item.type?.includes("appeal") || item.type?.includes("account")) {
+                  router.push("/settings");
+                } else {
+                  router.push("/(tabs)/activity");
+                }
               }}
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
             >

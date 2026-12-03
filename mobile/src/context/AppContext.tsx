@@ -364,12 +364,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshBootstrap, registerForPushIfPossible]);
 
-  // Auto-detect foreground Lahore location once areas are hydrated (if not manually overridden)
+  // Refresh GPS location silently ONLY if the user previously opted into GPS (never nag with Android Location Accuracy on cold launch)
   useEffect(() => {
     if (!ready || areas.length === 0 || autoLocatedOnce.current) return;
     autoLocatedOnce.current = true;
-    if (!userLocation || userLocation.source === "gps") {
-      void detectMyLocation({ silent: false, notify: false });
+    if (userLocation?.source === "gps") {
+      void detectMyLocation({ silent: true, notify: false });
     }
   }, [ready, areas.length, userLocation, detectMyLocation]);
 

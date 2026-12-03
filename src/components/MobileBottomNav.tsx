@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/maddad/I18nContext";
 import { IconSearch, IconBriefcase, IconPlus, IconBell, IconUser } from "@/components/icons";
 
-export function MobileBottomNav({
+function MobileBottomNavInner({
   signedIn,
   isWorker,
   initialUnread = 0,
@@ -16,6 +16,8 @@ export function MobileBottomNav({
   initialUnread?: number;
 }) {
   const pathname = usePathname() || "/";
+  const searchParams = useSearchParams();
+  const viewParam = (searchParams?.get("view") || "").toLowerCase();
   const { locale } = useI18n();
   const [unread, setUnread] = useState(initialUnread);
 
@@ -32,11 +34,22 @@ export function MobileBottomNav({
     return () => window.removeEventListener("maddad:unread", onUnread);
   }, []);
 
-  const isExplore = pathname === "/";
-  const isActivity = pathname.startsWith("/dashboard") || pathname.startsWith("/worker/jobs");
-  const isPost = pathname.startsWith("/jobs/new");
-  const isAlerts = pathname.startsWith("/notifications");
-  const isProfile = pathname.startsWith("/account") || pathname.startsWith("/worker/profile") || pathname.startsWith("/login");
+  const isPost =
+    pathname.startsWith("/jobs/new") ||
+    (pathname === "/" && (viewParam === "post" || viewParam === "post_job" || viewParam === "new"));
+  const isActivity =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/worker/jobs") ||
+    (pathname === "/" && (viewParam === "customer_dashboard" || viewParam === "worker_dashboard" || viewParam === "dashboard"));
+  const isAlerts =
+    pathname.startsWith("/notifications") || (pathname === "/" && (viewParam === "notifications" || viewParam === "alerts"));
+  const isProfile =
+    pathname.startsWith("/account") ||
+    pathname.startsWith("/worker/profile") ||
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/signup") ||
+    (pathname === "/" && ["auth", "signin", "login", "signup", "join", "settings", "worker_profile"].includes(viewParam));
+  const isExplore = pathname === "/" && !isPost && !isActivity && !isAlerts && !isProfile;
 
   const activityHref = signedIn ? "/dashboard" : "/login?next=/dashboard";
   const alertsHref = signedIn ? "/notifications" : "/login?next=/notifications";
@@ -47,7 +60,16 @@ export function MobileBottomNav({
       className="mobile-dock"
       aria-label={locale === "ur" ? "موبائل نیویگیشن" : "Mobile navigation"}
     >
-      <Link href="/" className={`mobile-dock-btn ${isExplore ? "is-active" : ""}`} aria-current={isExplore ? "page" : undefined}>
+      <Link
+        href="/"
+        className={`mobile-dock-btn ${isExplore ? "is-active" : ""}`}
+        aria-current={isExplore ? "page" : undefined}
+        onClick={() => {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("madadgaar:go-explore"));
+          }
+        }}
+      >
         <IconSearch size={20} aria-hidden="true" />
         <span>{locale === "ur" ? "تلاش" : "Explore"}</span>
       </Link>
@@ -85,5 +107,17 @@ export function MobileBottomNav({
         <span>{signedIn ? (locale === "ur" ? "پروفائل" : "Account") : locale === "ur" ? "لاگ ان" : "Sign in"}</span>
       </Link>
     </nav>
+  );
+}
+
+export function MobileBottomNav(props: {
+  signedIn: boolean;
+  isWorker?: boolean;
+  initialUnread?: number;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <MobileBottomNavInner {...props} />
+    </Suspense>
   );
 }

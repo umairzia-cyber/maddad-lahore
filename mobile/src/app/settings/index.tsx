@@ -45,9 +45,14 @@ export default function SettingsScreen() {
   }, [user]);
 
   const handleSaveName = async () => {
+    const trimmed = displayName.trim();
+    if (trimmed.length < 2) {
+      showToast("Name must be at least 2 characters.", "error");
+      return;
+    }
     setBusy(true);
     try {
-      await api.updateAccount({ displayName: displayName.trim() });
+      await api.updateAccount({ displayName: trimmed });
       await refreshBootstrap();
       setEditNameOpen(false);
       showToast("Name updated.");
@@ -59,12 +64,14 @@ export default function SettingsScreen() {
   };
 
   const togglePref = async (key: "in_app" | "push" | "whatsapp", value: boolean) => {
+    const prev = prefs;
     const next = { ...prefs, [key]: value };
     setPrefs(next);
     try {
       await api.updateAccount({ prefs: next });
       showToast("Notification preference saved.");
     } catch {
+      setPrefs(prev);
       showToast("Could not update preference.", "error");
     }
   };
@@ -99,7 +106,10 @@ export default function SettingsScreen() {
               icon="create-outline"
               title="Display Name"
               rightText={user.display_name || "Set name"}
-              onPress={() => setEditNameOpen(true)}
+              onPress={() => {
+                setDisplayName(user.display_name || "");
+                setEditNameOpen(true);
+              }}
               showBorder={false}
             />
           </Card>

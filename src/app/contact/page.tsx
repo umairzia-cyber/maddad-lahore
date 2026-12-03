@@ -4,12 +4,12 @@ import { appName, supportEmail } from "@/lib/config";
 import { IconMapPin, IconShieldCheck, IconClock } from "@/components/icons";
 
 export const metadata: Metadata = {
-  title: "Contact & Support · Maddadgaar Lahore",
-  description: "Get in touch with the Maddadgaar Lahore team for community support, inquiries, and feedback.",
+  title: "Contact & Support",
+  description: "Get in touch with the Madadgaar Lahore team for community support, inquiries, and feedback.",
 };
 
 export default function ContactPage() {
-  const contactAddress = supportEmail || "support@maddadgaar.pk";
+  const contactAddress = supportEmail || "support@madadgaar.pk";
 
   return (
     <div style={{ maxWidth: 880, margin: "32px auto", padding: "0 16px" }}>

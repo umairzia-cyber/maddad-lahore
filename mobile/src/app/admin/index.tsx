@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { Image } from "expo-image";
+import { api, fileAuthHeaders, fileUrl } from "@/api/client";
 import { useApp } from "@/context/AppContext";
 import { Badge, Button, Card, FieldInput, Notice } from "@/components/ui";
 
@@ -108,6 +109,32 @@ export default function AdminScreen() {
               data.identity.map((item: any) => (
                 <View key={item.user_id} style={{ padding: 10, borderRadius: 10, backgroundColor: colors.surfaceSubtle, gap: 8 }}>
                   <Text style={{ color: colors.text, fontWeight: "700" }}>{item.display_name || item.user_id}</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                    {[
+                      { key: "cnic_front", label: "CNIC Front" },
+                      { key: "cnic_back", label: "CNIC Back" },
+                      { key: "selfie_with_cnic", label: "Selfie" },
+                    ].map((doc) => (
+                      <View key={doc.key} style={{ alignItems: "center", gap: 4 }}>
+                        <Image
+                          source={{
+                            uri: fileUrl(`/files/identity/${item.user_id}/${doc.key}`),
+                            headers: fileAuthHeaders(),
+                          }}
+                          style={{
+                            width: 120,
+                            height: 82,
+                            borderRadius: 8,
+                            backgroundColor: colors.bgSubtle,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                          }}
+                          contentFit="cover"
+                        />
+                        <Text style={{ color: colors.textMuted, fontSize: 11 }}>{doc.label}</Text>
+                      </View>
+                    ))}
+                  </ScrollView>
                   <View style={{ flexDirection: "row", gap: 8 }}>
                     <Button
                       label="Approve ID"
@@ -149,21 +176,25 @@ export default function AdminScreen() {
             <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>
               Low-Bid Requests ({data.lowBids.length})
             </Text>
-            {data.lowBids.slice(0, 8).map((j: any) => (
-              <View key={j.id} style={{ padding: 10, borderRadius: 10, backgroundColor: colors.surfaceSubtle, gap: 6 }}>
-                <Text style={{ color: colors.text, fontWeight: "700", fontSize: 13.5 }}>{j.title}</Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {j.area} · {j.match_radius_km} km · {j.bids} bids
-                </Text>
-                <Button
-                  label="Widen Radius & Alert Providers"
-                  variant="secondary"
-                  size="sm"
-                  loading={busy}
-                  onPress={() => runOp({ op: "expand_job", jobId: j.id })}
-                />
-              </View>
-            ))}
+            {data.lowBids.length === 0 ? (
+              <Text style={{ color: colors.textMuted }}>No low-bid requests needing radius expansion.</Text>
+            ) : (
+              data.lowBids.slice(0, 8).map((j: any) => (
+                <View key={j.id} style={{ padding: 10, borderRadius: 10, backgroundColor: colors.surfaceSubtle, gap: 6 }}>
+                  <Text style={{ color: colors.text, fontWeight: "700", fontSize: 13.5 }}>{j.title}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                    {j.area} · {j.match_radius_km} km · {j.bids} bids
+                  </Text>
+                  <Button
+                    label="Widen Radius & Alert Providers"
+                    variant="secondary"
+                    size="sm"
+                    loading={busy}
+                    onPress={() => runOp({ op: "expand_job", jobId: j.id })}
+                  />
+                </View>
+              ))
+            )}
           </Card>
 
           {/* Credit Provider Wallet Tool */}

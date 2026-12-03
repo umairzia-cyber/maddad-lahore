@@ -22,6 +22,7 @@ import {
   Button,
   Card,
   Chip,
+  EmptyState,
   FieldInput,
   IdentityBadge,
   Notice,
@@ -39,7 +40,7 @@ export default function JobRoomScreen() {
 
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["job-detail", id],
     queryFn: () => api.getJob(String(id)),
     enabled: Boolean(id),
@@ -89,11 +90,34 @@ export default function JobRoomScreen() {
     return { min, avg, max };
   }, [bids]);
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, padding: 15, gap: 14 }}>
         <SkeletonCard />
         <SkeletonCard />
+      </View>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: 16, justifyContent: "center", gap: 12 }}>
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Could not load request"
+          body={
+            error instanceof Error && error.message
+              ? error.message
+              : "This listing may have been removed or your connection dropped."
+          }
+          actionLabel="Try Again"
+          onAction={() => void refetch()}
+        />
+        <Button
+          label="Go Back"
+          variant="secondary"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+        />
       </View>
     );
   }

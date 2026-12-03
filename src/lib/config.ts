@@ -4,7 +4,11 @@
  */
 const env = process.env;
 
-export const appName = env.NEXT_PUBLIC_APP_NAME || "مددگار (Maddadgaar)";
+const rawAppName = (env.NEXT_PUBLIC_APP_NAME || "").trim();
+export const appName =
+  !rawAppName || rawAppName === "مدد (Maddad)" || rawAppName === "مددگار (Maddadgaar)"
+    ? "Madadgaar"
+    : rawAppName;
 export const isProd = env.NODE_ENV === "production";
 export const isProductionEnv = () => process.env.NODE_ENV === "production";
 export const appUrl = env.APP_URL || "http://localhost:3000";
@@ -39,11 +43,14 @@ export const DEMO_ACCOUNTS = [
 ] as const;
 
 /**
- * One-click demo accounts are available in development, or in preview/staging when
- * ENABLE_DEMO_ACCOUNTS=true is set explicitly.
+ * One-click demo accounts are available in local development only by default.
+ * In production builds, demo login stays disabled unless both explicit staging flags are set.
  */
 export function demoAccountsEnabled(): boolean {
-  return !isProductionEnv() || process.env.ENABLE_DEMO_ACCOUNTS === "true";
+  if (isProductionEnv()) {
+    return process.env.ENABLE_DEMO_ACCOUNTS === "true" && process.env.ALLOW_PROD_DEMO_ACCOUNTS === "true";
+  }
+  return true;
 }
 
 export function sessionSecret(): string {

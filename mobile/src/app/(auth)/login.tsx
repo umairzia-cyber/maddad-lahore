@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -7,6 +7,7 @@ import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { api, API_BASE_URL } from "@/api/client";
 import { useApp } from "@/context/AppContext";
+import { getPostDraft } from "@/storage/secure";
 import {
   Badge,
   BottomSheetModal,
@@ -24,7 +25,7 @@ import { getCategoryVisual, getShadow, RADII } from "@/theme/tokens";
 
 export default function AuthScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string; role?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; role?: string; next?: string }>();
   const insets = useSafeAreaInsets();
   const {
     colors,
@@ -41,15 +42,19 @@ export default function AuthScreen() {
     showToast,
   } = useApp();
 
+  const defaultAreaId =
+    userLocation?.areaId ??
+    areas.find((a) => a.name.toLowerCase() === "gulberg")?.id ??
+    areas[0]?.id ??
+    2;
+
   const [mode, setMode] = useState<"signin" | "signup">(params.mode === "signin" ? "signin" : "signup");
   const [role, setRole] = useState<"customer" | "worker">(params.role === "worker" ? "worker" : "customer");
   const [channel, setChannel] = useState<"whatsapp" | "sms">("whatsapp");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedCats, setSelectedCats] = useState<number[]>([9]);
-  const [selectedAreas, setSelectedAreas] = useState<number[]>(
-    userLocation?.areaId ? [userLocation.areaId] : [1],
-  );
+  const [selectedCats, setSelectedCats] = useState<number[]>([categories[0]?.id ?? 9]);
+  const [selectedAreas, setSelectedAreas] = useState<number[]>([defaultAreaId]);
   const [catSheetOpen, setCatSheetOpen] = useState(false);
   const [areaSheetOpen, setAreaSheetOpen] = useState(false);
   const [showDemos, setShowDemos] = useState(false);
@@ -74,6 +79,46 @@ export default function AuthScreen() {
     if (params.mode === "signin" || params.mode === "signup") setMode(params.mode);
     if (params.role === "worker" || params.role === "customer") setRole(params.role);
   }, [params.mode, params.role]);
+
+  // Keep selectedAreas valid once live DB areas hydrate (DB IDs run 2..21)
+  useEffect(() => {
+    if (areas.length === 0) return;
+    const validIds = new Set(areas.map((a) => a.id));
+    setSelectedAreas((prev) => {
+      const kept = prev.filter((id) => validIds.has(id));
+      if (kept.length > 0) return prev;
+      const fallback =
+        userLocation?.areaId && validIds.has(userLocation.areaId)
+          ? userLocation.areaId
+          : areas.find((a) => a.name.toLowerCase() === "gulberg")?.id ?? areas[0].id;
+      return [fallback];
+    });
+  }, [areas, userLocation?.areaId]);
+
+  const handleDismiss = useCallback(() => {
+    tapHaptic("light");
+    if (identityStep) {
+      router.replace("/(tabs)");
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)");
+    }
+  }, [identityStep, router]);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (identityStep || !router.canGoBack()) {
+        handleDismiss();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [handleDismiss, identityStep, router]);
 
   const toggleCat = (id: number) =>
     setSelectedCats((prev) => (prev.includes(id) ? (prev.length > 1 ? prev.filter((x) => x !== id) : prev) : [...prev, id]));
@@ -148,7 +193,16 @@ export default function AuthScreen() {
       }
 
       showToast(mode === "signup" ? "Welcome to Madadgaar Lahore!" : "Signed in!");
-      router.replace("/(tabs)");
+      const savedDraft = await getPostDraft<{ title?: string; description?: string }>().catch(() => null);
+      const hasDraft = Boolean(
+        (savedDraft?.title && savedDraft.title.trim().length >= 3) ||
+          (savedDraft?.description && savedDraft.description.trim().length >= 3),
+      );
+      if (params.next === "post" || hasDraft) {
+        router.replace("/(tabs)/post");
+      } else {
+        router.replace("/(tabs)");
+      }
     } catch (e: any) {
       setError(e?.message || "Verification failed.");
     } finally {
@@ -215,7 +269,10 @@ export default function AuthScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView contentContainerStyle={{ paddingBottom: 44 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 36 }}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Royal Violet Branded Hero Header */}
         <LinearGradient
           colors={colors.gradientHero}
@@ -248,11 +305,9 @@ export default function AuthScreen() {
               />
             </View>
             <Pressable
-              onPress={() => {
-                tapHaptic("light");
-                if (identityStep) router.replace("/(tabs)");
-                else router.back();
-              }}
+              onPress={handleDismiss}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
               style={{
                 width: 36,
                 height: 36,

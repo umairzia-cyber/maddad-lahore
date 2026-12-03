@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { getUser } from "@/lib/auth";
+import { categoriesAndAreas } from "@/lib/jobs";
 import { redirect } from "next/navigation";
 import { AuthView } from "@/components/maddad/AuthView";
 
 export const metadata: Metadata = {
-  title: "Sign In & Sign Up · Maddadgaar Lahore",
-  description: "Sign in or register for Maddadgaar Lahore to post plumbing & electrical jobs or bid as an independent technician.",
+  title: "Sign In",
+  description: "Sign in or create an account on Madadgaar Lahore to post local service requests or offer your services across Lahore.",
 };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams?: { mode?: string; next?: string; role?: string };
+  searchParams?: { mode?: string; next?: string; role?: string; phone?: string };
 }) {
   const user = await getUser();
 
@@ -21,6 +22,7 @@ export default async function LoginPage({
     redirect(safeNext);
   }
 
+  const { categories, areas } = await categoriesAndAreas();
   const initialMode = searchParams?.mode === "signup" ? "signup" : "signin";
   const initialRole = searchParams?.role === "worker" ? "worker" : "customer";
 
@@ -30,6 +32,9 @@ export default async function LoginPage({
         currentUser={null}
         initialMode={initialMode}
         initialRole={initialRole}
+        initialPhone={searchParams?.phone}
+        categories={categories}
+        areas={areas}
       />
     </div>
   );

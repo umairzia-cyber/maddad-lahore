@@ -1,6 +1,6 @@
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useApp } from "@/context/AppContext";
@@ -30,6 +30,7 @@ const PROVIDER_TABS: Record<
 };
 
 function CenteredFloatingTabBar({ state, navigateToTab, insets }: TabBarInput) {
+  const router = useRouter();
   const { colors, isDark, locale, unreadNotifications, appMode } = useApp();
 
   const bottomOffset = Math.max(insets?.bottom ?? 0, 10) + 6;
@@ -77,7 +78,10 @@ function CenteredFloatingTabBar({ state, navigateToTab, insets }: TabBarInput) {
                 accessibilityState={isFocused ? { selected: true } : {}}
                 onPress={() => {
                   tapHaptic("medium");
-                  if (!isFocused) navigateToTab(route.key);
+                  router.navigate({
+                    pathname: "/(tabs)/post",
+                    params: { category: "", nonce: String(Date.now()) },
+                  });
                 }}
                 style={({ pressed }) => [
                   styles.centerOrbSlot,

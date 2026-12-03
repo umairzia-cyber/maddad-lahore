@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Tabs, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import {
+  CATEGORY_KEYWORDS,
+  CATEGORY_TITLE_PLACEHOLDERS,
   detectSmartCategory,
   formatPkr,
   looksLikePhone,
@@ -31,25 +33,6 @@ import { getCategoryVisual, getShadow, RADII } from "@/theme/tokens";
 
 type ListingType = "service_request" | "service_offer" | "job_opportunity";
 type UrgencyMode = "asap" | "today" | "tomorrow" | "scheduled" | "flexible";
-
-const CATEGORY_KEYWORDS: Record<string, string> = {
-  "home-salon-mehndi": "home beauty salon mehndi makeup facial waxing parlour ladies bridal",
-  "tailoring-darzi": "home clothes tailor darzi stitching suit shalwar kameez alterations ladies",
-  "maids-cleaning": "home maid cleaning kaam wali bai househelp safai kitchen laundry",
-  "tuition-coaching": "home tutor tuition teacher o-level a-level matric maths physics quran study",
-  "shifting-loaders": "home shifting movers packers loader shehzore truck furniture relocation",
-  "painting-renovation": "home paint painter polish wall whitewash renovation ceiling woodwork",
-  "plumbing": "home plumber pipe leak tap geyser motor tank washroom bathroom water",
-  "electrical": "home electrician bijli wiring breaker ups inverter fan switch socket",
-  "ac-fridge-appliances": "home ac fridge cooling gas dispenser washing machine microwave repair",
-  "carpentry": "home carpenter wood door lock cabinet kitchen wardrobe polish",
-  "events-catering": "home event catering dholki mehndi nikah food cook chef decoration photography",
-  "drivers-delivery": "home driver pick drop school office delivery rider courier",
-  "gardening-outdoor": "home mali gardener lawn plants grass outdoor terrace",
-  "it-phone-cctv": "home wifi internet laptop computer cctv camera phone repair setup",
-  "car-bike-care": "home car wash bike mechanic battery oil puncture detailing",
-  "errands-general": "home helper errand general handyman chores labour",
-};
 
 const LISTING_COPY: Record<
   ListingType,
@@ -487,7 +470,11 @@ export default function PostRequestScreen() {
           : "Sign in with your mobile number to publish — your draft is saved!",
         "info",
       );
-      router.push(isOffer ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker" } } : "/(auth)/login");
+      router.push(
+        isOffer
+          ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker", next: "post" } }
+          : { pathname: "/(auth)/login", params: { next: "post" } },
+      );
       return;
     }
     if (isOffer && !user.is_worker) {
@@ -629,6 +616,15 @@ export default function PostRequestScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <Tabs.Screen
+        options={{
+          title: isOffer
+            ? locale === "ur" ? "اپنی سروس پیش کریں" : "Offer Your Service"
+            : isGig
+            ? locale === "ur" ? "مقامی گگ پوسٹ کریں" : "Post a Local Gig"
+            : locale === "ur" ? "درخواست پوسٹ کریں" : "Post a Request",
+        }}
+      />
       {/* Sleek Stepper Bar */}
       <View
         style={{
@@ -750,7 +746,9 @@ export default function PostRequestScreen() {
                     size="sm"
                     onPress={() =>
                       router.push(
-                        !user ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker" } } : "/worker/profile",
+                        !user
+                          ? { pathname: "/(auth)/login", params: { mode: "signup", role: "worker", next: "post" } }
+                          : "/worker/profile",
                       )
                     }
                   />
@@ -788,7 +786,7 @@ export default function PostRequestScreen() {
                     label="Sign in"
                     variant="soft"
                     size="sm"
-                    onPress={() => router.push("/(auth)/login")}
+                    onPress={() => router.push({ pathname: "/(auth)/login", params: { next: "post" } })}
                   />
                 </View>
               </View>
@@ -832,7 +830,11 @@ export default function PostRequestScreen() {
                 label={locale === "ur" ? copy.titleLabelUr : copy.titleLabel}
                 value={title}
                 onChangeText={setTitle}
-                placeholder={copy.titlePlaceholder}
+                placeholder={
+                  listingType === "service_request" && selectedCat?.slug && CATEGORY_TITLE_PLACEHOLDERS[selectedCat.slug]
+                    ? CATEGORY_TITLE_PLACEHOLDERS[selectedCat.slug]
+                    : copy.titlePlaceholder
+                }
                 maxLength={120}
               />
 

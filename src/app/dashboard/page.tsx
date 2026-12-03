@@ -11,10 +11,10 @@ import { Stars } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/ActionForm";
 import { withdrawBidAction } from "../actions";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "My Activity" };
 
 export default async function Dashboard() {
-  const user = await requireUser();
+  const user = await requireUser("/dashboard");
   if (!user.display_name) {
     return <p className="notice">Please <Link href="/account?setup=1">add your name</Link> to continue.</p>;
   }
@@ -31,26 +31,26 @@ export default async function Dashboard() {
       {restricted && <p className="msg msg-error">Your account is {user.account_status}. See <Link href="/account">Account</Link> to appeal.</p>}
 
       <section aria-labelledby="my-jobs">
-        <div className="row"><h2 id="my-jobs" style={{ marginInlineEnd: "auto" }}>My jobs (as customer)</h2><Link className="btn btn-sm" href="/jobs/new">Post a job</Link></div>
+        <div className="row"><h2 id="my-jobs" style={{ marginInlineEnd: "auto" }}>My Requests</h2><Link className="btn btn-sm" href="/jobs/new">Post a request</Link></div>
         {jobs.length === 0 ? (
-          <div className="card empty"><p>You haven&apos;t posted a job yet.</p><Link className="btn" href="/jobs/new">Post your first job</Link></div>
+          <div className="card empty"><p>You haven&apos;t posted a request yet.</p><Link className="btn" href="/jobs/new">Post your first request</Link></div>
         ) : jobs.map((j) => (
           <div className="card" key={j.id}>
             <div className="row"><h3 style={{ marginInlineEnd: "auto" }}><Link href={j.status === "draft" ? `/jobs/${j.id}/preview` : `/jobs/${j.id}`}>{j.title}</Link></h3><span className="pill">{statusLabel(j.status)}</span></div>
-            <p className="meta">{j.category} · {j.area} · posted {dt(j.created_at)} · {j.bid_count} active bid{j.bid_count === 1 ? "" : "s"}</p>
+            <p className="meta">{j.category} · {j.area} · posted {dt(j.created_at)} · {j.bid_count} active quote{j.bid_count === 1 ? "" : "s"}</p>
           </div>
         ))}
       </section>
 
       {user.is_worker && (
         <section aria-labelledby="my-bids">
-          <div className="row"><h2 id="my-bids" style={{ marginInlineEnd: "auto" }}>My bids (as worker)</h2><Link className="btn btn-sm" href="/worker/jobs">Find jobs</Link></div>
-          {bids.length === 0 ? <div className="card empty"><p>No bids yet. Browse matching jobs to start.</p></div> : bids.map((b) => (
+          <div className="row"><h2 id="my-bids" style={{ marginInlineEnd: "auto" }}>My Quotes (as Provider)</h2><Link className="btn btn-sm" href="/worker/jobs">Find work</Link></div>
+          {bids.length === 0 ? <div className="card empty"><p>No quotes sent yet. Browse nearby Lahore requests to start.</p></div> : bids.map((b) => (
             <div className="card" key={b.id}>
               <div className="row"><h3 style={{ marginInlineEnd: "auto" }}><Link href={`/jobs/${b.job_id}`}>{b.title}</Link></h3><span className="pill">{statusLabel(b.status)}</span></div>
-              <p className="meta">{pkr(b.amount)} · updated {dt(b.updated_at)} · job is {statusLabel(b.job_status).toLowerCase()}</p>
+              <p className="meta">{pkr(b.amount)} · updated {dt(b.updated_at)} · request is {statusLabel(b.job_status).toLowerCase()}</p>
               {b.status === "active" && (
-                <ActionForm action={withdrawBidAction}><input type="hidden" name="bidId" value={b.id} /><input type="hidden" name="jobId" value={b.job_id} /><Submit className="btn btn-ghost btn-sm">Withdraw bid</Submit></ActionForm>
+                <ActionForm action={withdrawBidAction}><input type="hidden" name="bidId" value={b.id} /><input type="hidden" name="jobId" value={b.job_id} /><Submit className="btn btn-ghost btn-sm">Withdraw quote</Submit></ActionForm>
               )}
             </div>
           ))}
@@ -59,17 +59,17 @@ export default async function Dashboard() {
 
       <section aria-labelledby="bookings">
         <h2 id="bookings">Bookings &amp; history</h2>
-        {bookings.length === 0 ? <div className="card empty">No bookings yet. They appear here once a bid is accepted.</div> : bookings.map((b) => (
+        {bookings.length === 0 ? <div className="card empty">No bookings yet. They appear here once a quote is accepted.</div> : bookings.map((b) => (
           <div className="card" key={b.id}>
             <div className="row"><h3 style={{ marginInlineEnd: "auto" }}><Link href={`/jobs/${b.job_id}`}>{b.title}</Link></h3><span className="pill">{statusLabel(b.status)}</span></div>
-            <p className="meta">You were the {b.customer_id === user.id ? "customer" : "worker"} · {pkr(b.amount)} · selected {dt(b.selected_at)}</p>
+            <p className="meta">You were the {b.customer_id === user.id ? "customer" : "provider"} · {pkr(b.amount)} · selected {dt(b.selected_at)}</p>
           </div>
         ))}
       </section>
 
       <section aria-labelledby="reviews">
         <h2 id="reviews">Reviews about you</h2>
-        <p><Stars avg={me?.rating_avg} count={me?.rating_count ?? 0} /> · {me?.completed_as_customer ?? 0} completed as customer · {me?.completed_as_worker ?? 0} completed as worker</p>
+        <p><Stars avg={me?.rating_avg} count={me?.rating_count ?? 0} /> · {me?.completed_as_customer ?? 0} completed as customer · {me?.completed_as_worker ?? 0} completed as provider</p>
         {reviews.length === 0 ? <p className="meta">No visible reviews yet. A review appears once both sides have reviewed, or after 7 days.</p> : reviews.map((r) => (
           <div className="card" key={r.id}><span className="stars">{"★".repeat(r.stars)}{"☆".repeat(5 - r.stars)}</span> <span className="meta">by {r.reviewer_name ?? "Former user"} · {dt(r.created_at)}</span>{r.comment && <p>{r.comment}</p>}</div>
         ))}

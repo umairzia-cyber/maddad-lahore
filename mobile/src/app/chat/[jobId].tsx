@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +17,7 @@ export default function PrivateChatScreen() {
     workerId?: string;
     name?: string;
   }>();
+  const insets = useSafeAreaInsets();
   const { colors, user, showToast } = useApp();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -122,6 +124,7 @@ export default function PrivateChatScreen() {
           alignItems: "flex-end",
           gap: 9,
           padding: 12,
+          paddingBottom: Math.max(insets.bottom, 12),
           backgroundColor: colors.surface,
           borderTopWidth: 1,
           borderTopColor: colors.border,

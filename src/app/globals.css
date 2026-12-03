@@ -2574,12 +2574,12 @@ dialog.dialog::backdrop {
     width: 34px;
     height: 34px;
     border-radius: var(--r-pill);
-    background: linear-gradient(180deg, #059669 0%, #047857 100%);
+    background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
     display: flex;
     align-items: center;
     justify-content: center;
     color: #ffffff;
-    box-shadow: 0 3px 10px -2px rgba(4, 120, 87, 0.45);
+    box-shadow: 0 3px 10px -2px rgba(109, 40, 217, 0.5);
   }
   .mobile-dock-badge {
     position: absolute;

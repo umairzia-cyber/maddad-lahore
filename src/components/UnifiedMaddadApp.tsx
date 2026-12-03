@@ -247,7 +247,8 @@ function UnifiedAppContent({
                   cursor: "pointer",
                 }}
               >
-                ⚙️ Automated Test Fixtures ({demoAccounts.length})
+                <IconSettings size={13} aria-hidden="true" style={{ marginInlineEnd: 5, verticalAlign: "-2px" }} />
+                Automated Test Fixtures ({demoAccounts.length})
               </button>
             </div>
           ) : (
@@ -354,6 +355,10 @@ function UnifiedAppContent({
                 ? "Provider Profile"
                 : activeTab === "post"
                 ? "Post a Request"
+                : activeTab === "auth"
+                ? authInitialRole === "worker"
+                  ? "Provider Sign Up"
+                  : "Sign In / Register"
                 : activeTab.replace("_", " ")}
             </span>
             {currentUser && (
@@ -627,6 +632,8 @@ function UnifiedAppContent({
             initialMode={initialView === "signin" || initialView === "login" ? "signin" : "signup"}
             initialRole={authInitialRole}
             initialPhone={authInitialPhone}
+            categories={categories}
+            areas={areas}
             onNavigateMarketplace={() => switchTab("marketplace")}
             showToast={(msg) => showToast(msg)}
           />

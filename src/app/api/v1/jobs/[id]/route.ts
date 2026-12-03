@@ -7,6 +7,7 @@ import {
   getEligibleJob,
   getPrivateDetails,
   getPublicJob,
+  isValidUuid,
   updateOpenJob,
 } from "@/lib/jobs";
 import { listBidsForCustomer } from "@/lib/bids";
@@ -21,6 +22,10 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   return apiHandler(async () => {
     const jobId = params.id;
+    const isPg = await isPostgresAvailable();
+    if (isPg && !isValidUuid(jobId)) {
+      throw new AppError("Job not found.", "not_found");
+    }
     const user = await getUser();
 
     const customerJob = user ? await getCustomerJob(user, jobId) : null;
@@ -55,7 +60,6 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
       listing_type: "service_request",
     };
 
-    const isPg = await isPostgresAvailable();
     const photoIds = !isPg
       ? []
       : (await q<{ id: string }>("SELECT id FROM job_photos WHERE job_id=$1 ORDER BY created_at", [jobId])).map(

@@ -7,6 +7,46 @@ export const LAHORE_BBOX = {
   maxLng: 74.65,
 } as const;
 
+/** Canonical search keywords keyed by live Postgres `service_categories.slug`. */
+export const CATEGORY_KEYWORDS: Record<string, string> = {
+  "beauty-salon": "home beauty salon mehndi bridal makeup facial waxing parlour ladies hair",
+  "home-care": "home maid cleaning kaam wali bai househelp safai kitchen laundry cook sofa tank wash",
+  "tailoring": "home clothes tailor darzi stitching suit shalwar kameez alterations ladies gents",
+  "education": "home tutor tuition teacher qari quran o-level a-level matric fsc maths physics ielts study",
+  "moving-delivery": "home shifting movers packers loader shehzore suzuki truck delivery furniture relocation",
+  "events-catering": "home event catering daig dholki mehndi nikah food cook chef decoration photography sound",
+  "appliances": "home ac split fridge cooling gas dispenser washing machine microwave ups inverter repair",
+  "plumbing": "home plumber pipe leak tap geyser motor tank washroom bathroom sanitary water",
+  "electrical": "home electrician bijli wiring breaker ups inverter fan switch socket solar",
+  "carpentry": "home carpenter wood door lock cabinet kitchen wardrobe furniture polish",
+  "painting": "home paint painter polish wall putty whitewash renovation ceiling decor",
+  "home-repairs": "home handyman repair drilling curtains mount quick fix masonry general",
+  "auto-mechanics": "home car wash detailing bike mechanic battery oil puncture tyre service",
+  "digital-tech": "home wifi internet laptop computer cctv camera phone repair design it setup",
+  "jobs-work": "home driver pick drop school office helper staff dispatch rider gig shift work",
+  "other-services": "home helper errand mali gardener general chores labour local support custom",
+};
+
+/** Category-aware title examples so placeholders match the active category. */
+export const CATEGORY_TITLE_PLACEHOLDERS: Record<string, string> = {
+  "beauty-salon": "e.g. Bridal mehndi & party makeup at home",
+  "home-care": "e.g. Full-house deep cleaning & kitchen safai",
+  "tailoring": "e.g. Stitch 3 ladies lawn suits with lining",
+  "education": "e.g. O-Level Maths & Physics home tutor",
+  "moving-delivery": "e.g. 2-bedroom apartment shifting with Shehzore",
+  "events-catering": "e.g. Dholki decor & 2 chicken biryani daigs",
+  "appliances": "e.g. 1.5 ton split AC service & gas check",
+  "plumbing": "e.g. Fix washroom mixer tap & geyser leak",
+  "electrical": "e.g. Install UPS wiring & replace tripped breaker",
+  "carpentry": "e.g. Repair bedroom door lock & wardrobe hinge",
+  "painting": "e.g. Repaint drawing room walls with weather coat",
+  "home-repairs": "e.g. Hang 4 curtain rods & mount 55-inch TV",
+  "auto-mechanics": "e.g. Doorstep interior car wash & battery check",
+  "digital-tech": "e.g. Fix Wi-Fi router & install 4 CCTV cameras",
+  "jobs-work": "e.g. Part-time family driver for school pick & drop",
+  "other-services": "e.g. Pick up parcel & local errand help in Gulberg",
+};
+
 export function categoryEmoji(slug: string): string {
   const s = (slug || "").toLowerCase();
   if (s.includes("beauty") || s.includes("salon") || s.includes("mehndi")) return "💄";

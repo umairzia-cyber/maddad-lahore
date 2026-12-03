@@ -26,7 +26,7 @@ export default async function WorkerProfilePage() {
   const cookieLocale = cookies().get("maddad_locale")?.value;
   const locale = cookieLocale === "ur" ? "ur" : "en";
 
-  const user = await requireUser();
+  const user = await requireUser("/worker/profile");
 
   const [{ categories, areas }, wallet] = await Promise.all([
     categoriesAndAreas(),

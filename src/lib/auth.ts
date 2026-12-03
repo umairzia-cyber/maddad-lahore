@@ -452,9 +452,14 @@ export async function requireApiAdmin(): Promise<SessionUser> {
 }
 
 /** For pages: any signed-in user (even restricted ones, who can still read/appeal). */
-export async function requireUser(): Promise<SessionUser> {
+export async function requireUser(returnPath?: string): Promise<SessionUser> {
   const u = await getUser();
-  if (!u) redirect("/login");
+  if (!u) {
+    if (returnPath && returnPath.startsWith("/") && !returnPath.startsWith("//")) {
+      redirect(`/login?next=${encodeURIComponent(returnPath)}`);
+    }
+    redirect("/login");
+  }
   return u;
 }
 

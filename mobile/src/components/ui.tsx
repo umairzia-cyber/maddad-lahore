@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -13,6 +14,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -907,38 +909,47 @@ export function BottomSheetModal({
   children: React.ReactNode;
 }) {
   const { colors } = useApp();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.sheetBackdrop} onPress={onClose} />
-      <View style={[styles.sheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 4 }}>
-          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong }} />
-        </View>
-        <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
-          <Text style={{ color: colors.text, fontWeight: "800", fontSize: 17, flex: 1, letterSpacing: -0.2 }}>
-            {title}
-          </Text>
-          <Pressable
-            onPress={() => {
-              tapHaptic("light");
-              onClose();
-            }}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              backgroundColor: colors.surfaceSubtle,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+      <KeyboardAvoidingView
+        style={{ flex: 1, justifyContent: "flex-end" }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={onClose} />
+        <View style={[styles.sheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 4 }}>
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong }} />
+          </View>
+          <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
+            <Text style={{ color: colors.text, fontWeight: "800", fontSize: 17, flex: 1, letterSpacing: -0.2 }}>
+              {title}
+            </Text>
+            <Pressable
+              onPress={() => {
+                tapHaptic("light");
+                onClose();
+              }}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: colors.surfaceSubtle,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="close" size={18} color={colors.textMuted} />
+            </Pressable>
+          </View>
+          <ScrollView
+            contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: Math.max(insets.bottom, 16) + 20 }}
+            keyboardShouldPersistTaps="handled"
           >
-            <Ionicons name="close" size={18} color={colors.textMuted} />
-          </Pressable>
+            {children}
+          </ScrollView>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

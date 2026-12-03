@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { appName } from "@/lib/config";
 
-export const metadata: Metadata = { title: "Terms of Service · Maddadgaar Lahore" };
+export const metadata: Metadata = { title: "Terms of Service" };
 
 export default function Terms() {
   return (

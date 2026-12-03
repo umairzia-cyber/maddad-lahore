@@ -14,6 +14,7 @@ import {
 import { createAndPublishJobAction } from "@/app/actions";
 import { detectSmartCategory, DetectedCategoryResult } from "@/lib/smartCategory";
 import { ImagePicker } from "@/components/ImagePicker";
+import { CATEGORY_KEYWORDS, CATEGORY_TITLE_PLACEHOLDERS } from "../../../shared/constants";
 import type { AppUser, AreaOption, CategoryOption } from "./types";
 import { looksLikePhone, pkr } from "./shared";
 import { useI18n } from "./I18nContext";
@@ -35,25 +36,6 @@ const POST_AFTER_AUTH_KEY = "maddad_post_after_auth";
 
 type ListingType = "service_request" | "service_offer" | "job_opportunity";
 type UrgencyMode = "asap" | "today" | "tomorrow" | "flexible" | "scheduled";
-
-const CATEGORY_KEYWORDS: Record<string, string> = {
-  "home-salon-mehndi": "home beauty salon mehndi makeup facial waxing parlour ladies bridal",
-  "tailoring-darzi": "home clothes tailor darzi stitching suit shalwar kameez alterations ladies",
-  "maids-cleaning": "home maid cleaning kaam wali bai househelp safai kitchen laundry",
-  "tuition-coaching": "home tutor tuition teacher o-level a-level matric maths physics quran study",
-  "shifting-loaders": "home shifting movers packers loader shehzore truck furniture relocation",
-  "painting-renovation": "home paint painter polish wall whitewash renovation ceiling woodwork",
-  "plumbing": "home plumber pipe leak tap geyser motor tank washroom bathroom water",
-  "electrical": "home electrician bijli wiring breaker ups inverter fan switch socket",
-  "ac-fridge-appliances": "home ac fridge cooling gas dispenser washing machine microwave repair",
-  "carpentry": "home carpenter wood door lock cabinet kitchen wardrobe polish",
-  "events-catering": "home event catering dholki mehndi nikah food cook chef decoration photography",
-  "drivers-delivery": "home driver pick drop school office delivery rider courier",
-  "gardening-outdoor": "home mali gardener lawn plants grass outdoor terrace",
-  "it-phone-cctv": "home wifi internet laptop computer cctv camera phone repair setup",
-  "car-bike-care": "home car wash bike mechanic battery oil puncture detailing",
-  "errands-general": "home helper errand general handyman chores labour",
-};
 
 function nearestAreaId(areas: AreaOption[], lat: number, lng: number): string | null {
   let bestId: number | null = null;
@@ -324,9 +306,17 @@ export function PostJobView({
 
       if (raw) {
         const d = JSON.parse(raw);
-        if (d && (d.title || d.description || d.landmark)) {
+        const savedTitle = typeof d?.title === "string" ? d.title.trim() : "";
+        const savedDesc = typeof d?.description === "string" ? d.description.trim() : "";
+        const savedLandmark = typeof d?.landmark === "string" ? d.landmark.trim() : "";
+        // Purge stray 1-2 character junk drafts (like an accidental single letter "H")
+        if (savedTitle.length < 3 && savedDesc.length < 3 && savedLandmark.length < 3) {
+          localStorage.removeItem(GUEST_DRAFT_KEY);
+          sessionStorage.removeItem(GUEST_DRAFT_KEY);
+        } else if (d) {
           if (d.listingType) setListingType(d.listingType);
-          if (d.categoryId) {
+          // Never overwrite an explicit category passed via URL/navigation prop
+          if (d.categoryId && !initialCategory) {
             setCategoryId(d.categoryId);
             setUserPickedCategory(true);
           }
@@ -400,7 +390,20 @@ export function PostJobView({
 
   useEffect(() => {
     if (typeof window === "undefined" || !isDraftHydrated.current) return;
-    if (!title && !description && !landmark) return;
+    const t = title.trim();
+    const desc = description.trim();
+    const lm = landmark.trim();
+    if (!t && !desc && !lm) {
+      try {
+        localStorage.removeItem(GUEST_DRAFT_KEY);
+        sessionStorage.removeItem(GUEST_DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      setDraftRestored(false);
+      return;
+    }
+    if (t.length < 3 && desc.length < 3 && lm.length < 3) return;
     try {
       localStorage.setItem(
         GUEST_DRAFT_KEY,
@@ -759,8 +762,8 @@ export function PostJobView({
               style={{
                 padding: "12px 14px",
                 borderRadius: "var(--r-sm)",
-                background: "var(--emerald-soft)",
-                border: "1px solid var(--emerald-line)",
+                background: "var(--ok-soft)",
+                border: "1px solid var(--ok-border)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -798,7 +801,7 @@ export function PostJobView({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ borderColor: "var(--emerald-line)", fontWeight: 700 }}
+                  style={{ borderColor: "var(--ok-border)", color: "var(--ok-text)", fontWeight: 700 }}
                   onClick={() => {
                     if (onBecomeProvider) onBecomeProvider();
                     else onNeedAuth(contactPhone.trim() || undefined, "worker");
@@ -934,18 +937,27 @@ export function PostJobView({
                   { id: "service_request", labelEn: "Need Help", labelUr: "مدد چاہیے", icon: <IconCheck size={15} /> },
                   { id: "service_offer", labelEn: "Offer Service", labelUr: "سروس پیش کریں", icon: <IconShieldCheck size={15} /> },
                   { id: "job_opportunity", labelEn: "Local Gig", labelUr: "مقامی گگ / ملازمت", icon: <IconBriefcase size={15} /> },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className="chip"
-                    aria-pressed={listingType === opt.id}
-                    onClick={() => handleSelectListingType(opt.id as ListingType)}
-                  >
-                    {opt.icon}
-                    <span>{locale === "ur" ? opt.labelUr : opt.labelEn}</span>
-                  </button>
-                ))}
+                ].map((opt) => {
+                  const isActive = listingType === opt.id;
+                  const isEmeraldOffer = opt.id === "service_offer" && isActive;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className="chip"
+                      aria-pressed={isActive}
+                      style={
+                        isEmeraldOffer
+                          ? { background: "var(--ok-soft)", borderColor: "var(--ok-border)", color: "var(--ok-text)" }
+                          : undefined
+                      }
+                      onClick={() => handleSelectListingType(opt.id as ListingType)}
+                    >
+                      {opt.icon}
+                      <span>{locale === "ur" ? opt.labelUr : opt.labelEn}</span>
+                    </button>
+                  );
+                })}
               </div>
               {isOffer && (
                 <p className="hint" style={{ marginTop: 4 }}>
@@ -990,8 +1002,8 @@ export function PostJobView({
                       ? "مثلاً: پارٹ ٹائم O-Level میتھ ٹیوٹر یا فیملی ڈرائیور"
                       : "e.g. Part-time O-Level Math tutor or family driver"
                     : locale === "ur"
-                    ? "مثلاً: 1.5 ٹن انورٹر اے سی سروس اور گیس چیک"
-                    : "e.g. 1.5 ton AC service & gas check"
+                    ? "مثلاً: اپنے کام کا مختصر عنوان لکھیں"
+                    : (selectedCat?.slug && CATEGORY_TITLE_PLACEHOLDERS[selectedCat.slug]) || "e.g. Describe the service you need in Lahore"
                 }
               />
               <div className="row-between">

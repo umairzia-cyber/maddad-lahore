@@ -422,7 +422,7 @@ export function Hero({
                 padding: "13px 14px",
                 borderRadius: "var(--r-md)",
                 background: "var(--graphite-2)",
-                border: "1px solid var(--emerald-line)",
+                border: "1px solid var(--ok-border)",
                 boxShadow: "var(--sh-1)",
                 display: "flex",
                 flexDirection: "column",
@@ -452,7 +452,7 @@ export function Hero({
                 type="button"
                 className="btn btn-sm"
                 onClick={onJoin}
-                style={{ width: "100%", justifyContent: "center", borderColor: "var(--emerald-line)" }}
+                style={{ width: "100%", justifyContent: "center", borderColor: "var(--ok-border)" }}
               >
                 <IconBriefcase size={14} style={{ color: "var(--ok-text)" }} aria-hidden="true" />
                 <span>
@@ -504,7 +504,7 @@ export function Hero({
                 </div>
 
                 {/* Page Counter + Prev/Next Controls */}
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }} dir="ltr">
                   <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-3)", marginInlineEnd: 2 }}>
                     {carouselPage + 1} / {totalPages}
                   </span>

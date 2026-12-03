@@ -16,6 +16,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   platforms: ["ios", "android"],
   orientation: "portrait",
   icon: "./assets/icon.png",
+  backgroundColor: "#0B0D14",
   userInterfaceStyle: "dark",
   ios: {
     supportsTablet: true,

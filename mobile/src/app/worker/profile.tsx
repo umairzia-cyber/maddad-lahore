@@ -43,8 +43,9 @@ export default function WorkerProfileHubScreen() {
   const [displayName, setDisplayName] = useState(user?.display_name || "");
   const [bio, setBio] = useState("");
   const [experienceYears, setExperienceYears] = useState("0");
-  const [selectedCats, setSelectedCats] = useState<number[]>([9]);
-  const [selectedAreas, setSelectedAreas] = useState<number[]>([1]);
+  const defaultAreaId = areas.find((a) => a.name.toLowerCase() === "gulberg")?.id ?? areas[0]?.id ?? 2;
+  const [selectedCats, setSelectedCats] = useState<number[]>([categories[0]?.id ?? 9]);
+  const [selectedAreas, setSelectedAreas] = useState<number[]>([defaultAreaId]);
   const [pauseMode, setPauseMode] = useState<PauseMode>("active");
   const [hideAvatarPublicly, setHideAvatarPublicly] = useState(false);
   const [catSheetOpen, setCatSheetOpen] = useState(false);

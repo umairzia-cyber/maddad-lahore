@@ -10,7 +10,7 @@ import { markReadAction } from "../actions";
 export const metadata: Metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
-  const user = await requireUser();
+  const user = await requireUser("/notifications");
 
   const notifications = !(await isPostgresAvailable())
     ? store.listNotifications(user.id)

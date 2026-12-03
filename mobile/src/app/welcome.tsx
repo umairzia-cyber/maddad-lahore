@@ -88,9 +88,15 @@ export default function WelcomeScreen() {
               >
                 madadgaar
               </Text>
-              <Text style={{ color: "#DDD6FE", fontSize: 13.5, fontWeight: "700" }}>
-                مددگار · Har kaam, aasaan.
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <Text style={{ color: "#DDD6FE", fontSize: 13.5, fontWeight: "700" }}>
+                  Har kaam, aasaan.
+                </Text>
+                <Text style={{ color: "rgba(221,214,254,0.6)", fontSize: 13.5, fontWeight: "700" }}>·</Text>
+                <Text style={{ color: "#DDD6FE", fontSize: 13.5, fontWeight: "700" }}>
+                  مددگار
+                </Text>
+              </View>
             </View>
           </View>
 
